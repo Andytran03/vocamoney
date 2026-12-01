@@ -11,15 +11,41 @@
     <string name="voice_tagline">Nói một câu. Ghi một khoản. Hiểu mọi đồng tiền.</string>
     <string name="voice_mic_description">Bắt đầu ghi âm</string>
     <string name="voice_not_ready">Tính năng ghi bằng giọng nói đang được xây dựng.</string>
+    <string name="voice_building">Đang xây dựng</string>
+    <string name="voice_examples_title">Câu nói mẫu</string>
+    <string name="voice_example_1">“Mua cà phê 35k”</string>
+    <string name="voice_example_2">“Mua rau 30k và thịt 90k”</string>
+    <string name="voice_example_3">“Đổ xăng năm mươi nghìn tiền mặt”</string>
 
     <string name="dashboard_title">Tổng quan</string>
-    <string name="dashboard_empty">Chưa có khoản nào được ghi nhận.</string>
+    <string name="dashboard_empty">Chưa có khoản nào được ghi nhận</string>
+    <string name="dashboard_greeting">Xin chào</string>
+    <string name="dashboard_spent_label">Đã chi tháng này</string>
+    <string name="dashboard_zero_amount">0đ</string>
+    <string name="dashboard_say_hint">Nói một câu để ghi chi tiêu, ví dụ “Ăn trưa 45 nghìn”</string>
+    <string name="dashboard_tap_to_speak">Nhấn để nói</string>
+    <string name="dashboard_bank_title">Hộp thư ngân hàng</string>
+    <string name="dashboard_bank_later">Tùy chọn, có ở Sprint 3</string>
+    <string name="dashboard_by_category">Chi theo danh mục</string>
+    <string name="dashboard_by_category_later">Biểu đồ theo danh mục có ở lát L5, khi đã ghi được khoản chi.</string>
 
     <string name="history_title">Lịch sử</string>
-    <string name="history_empty">Chưa có giao dịch nào.</string>
+    <string name="history_empty">Chưa có giao dịch nào</string>
+    <string name="history_empty_hint">Nhấn mic và nói “Ăn sáng 25 nghìn” để ghi khoản đầu tiên.</string>
+    <string name="history_first_entry">Ghi giao dịch đầu tiên</string>
 
     <string name="settings_title">Cài đặt</string>
-    <string name="settings_categories">Danh mục (%1$d)</string>
+    <string name="settings_categories">%1$d danh mục hệ thống</string>
+    <string name="settings_group_permissions">Quyền</string>
+    <string name="settings_group_privacy">Riêng tư</string>
+    <string name="settings_group_data">Dữ liệu</string>
+    <string name="settings_mic">Micro</string>
+    <string name="settings_mic_note">Chỉ dùng khi bạn nhấn nút</string>
+    <string name="settings_not_requested">Chưa xin</string>
+    <string name="settings_raw_audio">Âm thanh gốc</string>
+    <string name="settings_raw_audio_note">Không bao giờ được lưu</string>
+    <string name="settings_local_data">Dữ liệu trên máy</string>
+    <string name="settings_categories_title">Danh mục</string>
     <string name="settings_privacy_note">Dữ liệu chỉ lưu trên máy này. Ứng dụng không lưu âm thanh ghi âm.</string>
 
     <string name="coming_in_slice">Sẽ có ở bản tiếp theo.</string>

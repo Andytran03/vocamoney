@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window theme only; the app's look comes from VocaMoneyTheme in Compose. -->
-    <style name="Theme.VocaMoney" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F5F7F8</item>
-        <item name="android:statusBarColor">#137C69</item>
+    <!-- Window theme only; the app's look comes from VocaMoneyTheme in Compose.
+         Dark, matching the Figma style, so there is no white flash before the first frame. -->
+    <style name="Theme.VocaMoney" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#070908</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>
