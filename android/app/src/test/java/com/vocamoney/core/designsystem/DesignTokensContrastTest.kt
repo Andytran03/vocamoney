@@ -54,5 +54,5 @@ class DesignTokensContrastTest {
     )
 
     @Test
-    fun dimmedLabelOnLime() = assertAA("on-lime 72% on lime", blend(VocaColors.OnLime, VocaColors.Lime, 0.72f), VocaColors.Lime)
+    fun dimmedLabelOnLime() = assertAA("on-lime at 72 percent on lime", blend(VocaColors.OnLime, VocaColors.Lime, 0.72f), VocaColors.Lime)
 }
