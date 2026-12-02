@@ -1,7 +1,6 @@
 package com.vocamoney.core.designsystem
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,6 +46,13 @@ class DesignTokensContrastTest {
     @Test
     fun textOnPaper() = assertAA("on-paper on paper", VocaColors.OnPaper, VocaColors.Paper)
 
+    /** Opaque blend of [fg] at [alpha] over [bg], in sRGB, as the screen shows it. */
+    private fun blend(fg: Color, bg: Color, alpha: Float) = Color(
+        red = fg.red * alpha + bg.red * (1 - alpha),
+        green = fg.green * alpha + bg.green * (1 - alpha),
+        blue = fg.blue * alpha + bg.blue * (1 - alpha),
+    )
+
     @Test
-    fun dimmedLabelOnLime() = assertAA("on-lime 72% on lime", VocaColors.OnLime.copy(alpha = 0.72f).compositeOver(VocaColors.Lime), VocaColors.Lime)
+    fun dimmedLabelOnLime() = assertAA("on-lime 72% on lime", blend(VocaColors.OnLime, VocaColors.Lime, 0.72f), VocaColors.Lime)
 }
