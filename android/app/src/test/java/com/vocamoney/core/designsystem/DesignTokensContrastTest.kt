@@ -1,11 +1,12 @@
 package com.vocamoney.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Figma palette must keep text readable: WCAG AA needs 4.5:1 for body text. */
+/** The app palette must keep text readable: WCAG AA needs 4.5:1 for body text. */
 class DesignTokensContrastTest {
 
     private fun contrast(a: Color, b: Color): Double {
@@ -26,14 +27,26 @@ class DesignTokensContrastTest {
     fun secondaryTextOnBackground() = assertAA("text/secondary on bg/base", VocaColors.TextSecondary, VocaColors.BgBase)
 
     @Test
-    fun buttonLabelOnGreen() = assertAA("on-green on brand/green", VocaColors.OnGreen, VocaColors.BrandGreen)
+    fun mutedTextOnSurface() = assertAA("text/muted on surface", VocaColors.TextMuted, VocaColors.Surface)
 
     @Test
-    fun greenOnBackground() = assertAA("brand/green on bg/base", VocaColors.BrandGreen, VocaColors.BgBase)
+    fun labelOnLime() = assertAA("on-lime on lime", VocaColors.OnLime, VocaColors.Lime)
 
     @Test
-    fun pendingOnBackground() = assertAA("status/pending on bg/base", VocaColors.Pending, VocaColors.BgBase)
+    fun limeOnBackground() = assertAA("lime on bg/base", VocaColors.Lime, VocaColors.BgBase)
 
     @Test
-    fun whiteOnHeroGradientTop() = assertAA("white on hero top", VocaColors.TextPrimary, VocaColors.HeroTop)
+    fun limeOnSurface() = assertAA("lime on surface", VocaColors.Lime, VocaColors.Surface)
+
+    @Test
+    fun labelOnCoral() = assertAA("on-coral on coral", VocaColors.OnCoral, VocaColors.Coral)
+
+    @Test
+    fun coralOnBackground() = assertAA("coral on bg/base", VocaColors.Coral, VocaColors.BgBase)
+
+    @Test
+    fun textOnPaper() = assertAA("on-paper on paper", VocaColors.OnPaper, VocaColors.Paper)
+
+    @Test
+    fun dimmedLabelOnLime() = assertAA("on-lime 72% on lime", VocaColors.OnLime.copy(alpha = 0.72f).compositeOver(VocaColors.Lime), VocaColors.Lime)
 }

@@ -50,7 +50,7 @@ fun SettingsScreen(categoryCount: Int) {
                 icon = Icons.Outlined.Lock,
                 title = stringResource(R.string.settings_raw_audio),
                 subtitle = stringResource(R.string.settings_raw_audio_note),
-                trailing = { Icon(Icons.Rounded.Check, contentDescription = null, tint = VocaColors.BrandGreen, modifier = Modifier.size(20.dp)) },
+                trailing = { Icon(Icons.Rounded.Check, contentDescription = null, tint = VocaColors.Lime, modifier = Modifier.size(20.dp)) },
             )
             ListRow(
                 icon = Icons.Outlined.Smartphone,

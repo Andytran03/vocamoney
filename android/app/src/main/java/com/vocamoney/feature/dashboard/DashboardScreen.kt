@@ -1,7 +1,6 @@
 package com.vocamoney.feature.dashboard
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -63,22 +61,21 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(VocaColors.BrandGreen.copy(alpha = 0.16f))
-                        .border(1.dp, VocaColors.BrandGreen.copy(alpha = 0.35f), CircleShape),
+                        .background(VocaColors.OnLime),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Person, contentDescription = null, tint = VocaColors.BrandGreen, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.Person, contentDescription = null, tint = VocaColors.Lime, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.size(12.dp))
                 Column {
-                    Text(stringResource(R.string.dashboard_greeting), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+                    Text(stringResource(R.string.dashboard_greeting), style = MaterialTheme.typography.bodyMedium, color = VocaColors.OnLime.copy(alpha = 0.72f))
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
                 }
             }
             Spacer(Modifier.height(Spacing.s))
-            Text(stringResource(R.string.dashboard_spent_label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.82f))
+            Text(stringResource(R.string.dashboard_spent_label), style = MaterialTheme.typography.bodyLarge, color = VocaColors.OnLime.copy(alpha = 0.78f))
             Text(stringResource(R.string.dashboard_zero_amount), style = VocaType.AmountXl)
-            StatusPill(stringResource(R.string.dashboard_empty), PillTone.Neutral)
+            StatusPill(stringResource(R.string.dashboard_empty), PillTone.OnAccent)
             Spacer(Modifier.height(Spacing.s))
             SayCard(onStartVoice)
         }
@@ -100,69 +97,67 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
     }
 }
 
-/** "Nói một câu…" card with the white "Nhấn để nói" pill from S04. */
+/** "Nói một câu…" card: a black card inside the lime hero with the white "Nhấn để nói" pill. */
 @Composable
 private fun SayCard(onStartVoice: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+            .background(VocaColors.OnLime)
             .padding(Spacing.m),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.dashboard_say_hint), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.dashboard_say_hint), style = MaterialTheme.typography.titleMedium, color = VocaColors.TextPrimary)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(VocaColors.Paper)
                 .clickable(role = Role.Button, onClick = onStartVoice)
                 .padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(48.dp).clip(CircleShape).background(VocaColors.GreenDeep),
+                modifier = Modifier.size(48.dp).clip(CircleShape).background(VocaColors.Lime),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Mic, contentDescription = null, tint = VocaColors.BrandGreen, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Mic, contentDescription = null, tint = VocaColors.OnLime, modifier = Modifier.size(20.dp))
             }
             Text(
                 stringResource(R.string.dashboard_tap_to_speak),
                 style = MaterialTheme.typography.labelLarge,
-                color = Color(0xFF0B0F0D),
+                color = VocaColors.OnPaper,
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF0B0F0D))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = VocaColors.OnPaper)
         }
     }
 }
 
-/** Amber card for the bank inbox (UF-08). It is optional and arrives in Sprint 3, and it says so. */
+/** Coral card for the bank inbox (UF-08). It is optional and arrives in Sprint 3, and it says so. */
 @Composable
 private fun BankInboxCard() {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(VocaColors.Pending.copy(alpha = 0.14f), VocaColors.Pending.copy(alpha = 0.04f))))
-            .border(1.dp, VocaColors.Pending.copy(alpha = 0.28f), shape)
+            .background(VocaColors.Coral)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(VocaColors.OnCoral),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Inbox, contentDescription = null, tint = VocaColors.Pending, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.Inbox, contentDescription = null, tint = VocaColors.Coral, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.size(12.dp))
         Column {
-            Text(stringResource(R.string.dashboard_bank_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.dashboard_bank_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.Pending)
+            Text(stringResource(R.string.dashboard_bank_title), style = MaterialTheme.typography.titleMedium, color = VocaColors.OnCoral)
+            Text(stringResource(R.string.dashboard_bank_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.OnCoral.copy(alpha = 0.8f))
         }
     }
 }

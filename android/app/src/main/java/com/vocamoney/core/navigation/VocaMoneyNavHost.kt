@@ -45,7 +45,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vocamoney.R
-import com.vocamoney.core.designsystem.GlowBackground
+import com.vocamoney.core.designsystem.AppBackground
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
 import com.vocamoney.feature.history.HistoryScreen
@@ -79,10 +79,10 @@ fun VocaMoneyNavHost(categoryCount: Int) {
     val currentDestination = backStackEntry?.destination
     val openVoice = { navController.navigateToTab(TopLevelDestination.VOICE) }
 
-    GlowBackground {
+    AppBackground {
         Scaffold(
             containerColor = Color.Transparent,
-            // Screens handle the status bar themselves so the green hero can run up under it.
+            // Screens handle the status bar themselves so the lime hero can run up under it.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 PillBottomBar(
@@ -107,7 +107,7 @@ fun VocaMoneyNavHost(categoryCount: Int) {
 }
 
 /**
- * Floating pill bar from the Figma BottomNav: the selected tab is a green pill with its label,
+ * Floating pill bar from the Figma BottomNav: the selected tab is a lime pill with its label,
  * the others show only their icon (their label stays as the accessible name).
  */
 @Composable
@@ -136,7 +136,7 @@ private fun PillBottomBar(
                     .height(52.dp)
                     .widthIn(min = 52.dp)
                     .clip(CircleShape)
-                    .background(if (selected) VocaColors.BrandGreen else Color.Transparent)
+                    .background(if (selected) VocaColors.Lime else Color.Transparent)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(destination) })
                     // Unselected tabs show no text, so the label becomes their accessible name.
                     .then(if (selected) Modifier else Modifier.semantics { contentDescription = label })
@@ -148,11 +148,11 @@ private fun PillBottomBar(
                 Icon(
                     imageVector = destination.icon,
                     contentDescription = null,
-                    tint = if (selected) VocaColors.OnGreen else VocaColors.TextSecondary,
+                    tint = if (selected) VocaColors.OnLime else VocaColors.TextSecondary,
                     modifier = Modifier.size(22.dp),
                 )
                 if (selected) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = VocaColors.OnGreen)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = VocaColors.OnLime)
                 }
             }
         }

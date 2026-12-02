@@ -16,36 +16,45 @@ import androidx.compose.ui.unit.sp
 import com.vocamoney.R
 
 /**
- * Colour tokens from the Figma file "VocaMoney — App UI & Flows" (variables "VocaMoney Colors").
- * The product owner chose this dark neon-green glass style over the teal palette in PRD §5.
+ * Colour tokens. Palette from the product owner's reference image (2026-12-02): near-black screens,
+ * lime-yellow hero cards, off-white cards and a coral accent, with large rounded corners.
+ * It replaces the dark neon-green glass palette of the first Figma pass.
  */
 object VocaColors {
-    val BrandGreen = Color(0xFF2BEA7A)
-    val OnGreen = Color(0xFF06130B)
-    val GreenDeep = Color(0xFF0D3B22)
-    val BgBase = Color(0xFF070908)
+    /** Primary accent: lime yellow. Text on it is always [OnLime]. */
+    val Lime = Color(0xFFDDF26B)
+    val OnLime = Color(0xFF14160A)
+    /** Dark olive for disabled lime controls and the mic disc inside the lime hero. */
+    val LimeDeep = Color(0xFF2E3412)
+    val LimeTint = Color(0x24DDF26B)
 
-    /** Glass surfaces: white at 6%, 9% and 13%. */
-    val Surface = Color(0x0FFFFFFF)
-    val Surface2 = Color(0x17FFFFFF)
-    val Surface3 = Color(0x21FFFFFF)
-    val BorderSubtle = Color(0x24FFFFFF)
+    /** Secondary accent: coral, used for items that need attention (drafts, the bank inbox). */
+    val Coral = Color(0xFFF47A5A)
+    val OnCoral = Color(0xFF1C0E09)
+    val CoralTint = Color(0x24F47A5A)
+
+    /** Off-white card with dark text. */
+    val Paper = Color(0xFFF5F5F0)
+    val OnPaper = Color(0xFF121212)
+
+    val BgBase = Color(0xFF0D0D0D)
+
+    /** Solid charcoal surfaces (the reference has no glass). */
+    val Surface = Color(0xFF1A1A1A)
+    val Surface2 = Color(0xFF242424)
+    val Surface3 = Color(0xFF2E2E2E)
+    val BorderSubtle = Color(0x17FFFFFF)
 
     val TextPrimary = Color(0xFFFFFFFF)
-    val TextSecondary = Color(0xFFA3ACA7)
-    val TextMuted = Color(0xFF6E7772)
+    val TextSecondary = Color(0xFFA8A8A2)
+    val TextMuted = Color(0xFF8A8A84)
 
-    val Pending = Color(0xFFF6BC61)
-    val PendingTint = Color(0x1FF6BC61)
-    val GreenTint = Color(0x242BEA7A)
-    val Danger = Color(0xFFFF6F61)
-
-    /** Hero header gradient (top to bottom). */
-    val HeroTop = Color(0xFF12773F)
-    val HeroMid = Color(0xFF0B3D22)
+    val Pending = Coral
+    val PendingTint = CoralTint
+    val Danger = Color(0xFFFF5A5F)
 
     /** Floating bottom bar fill. */
-    val BarFill = Color(0xB8161A18)
+    val BarFill = Color(0xF21A1A1A)
 }
 
 /** 8dp spacing system (PRD §5). */
@@ -91,21 +100,21 @@ object VocaType {
 }
 
 private val VocaDarkColors = darkColorScheme(
-    primary = VocaColors.BrandGreen,
-    onPrimary = VocaColors.OnGreen,
-    primaryContainer = VocaColors.GreenDeep,
-    onPrimaryContainer = VocaColors.BrandGreen,
+    primary = VocaColors.Lime,
+    onPrimary = VocaColors.OnLime,
+    primaryContainer = VocaColors.LimeDeep,
+    onPrimaryContainer = VocaColors.Lime,
     secondary = VocaColors.TextPrimary,
     onSecondary = VocaColors.BgBase,
-    tertiary = VocaColors.Pending,
-    onTertiary = Color(0xFF211500),
+    tertiary = VocaColors.Coral,
+    onTertiary = VocaColors.OnCoral,
     background = VocaColors.BgBase,
     onBackground = VocaColors.TextPrimary,
     surface = VocaColors.BgBase,
     onSurface = VocaColors.TextPrimary,
-    surfaceVariant = Color(0xFF161A18),
+    surfaceVariant = VocaColors.Surface2,
     onSurfaceVariant = VocaColors.TextSecondary,
-    surfaceContainer = Color(0xFF111513),
+    surfaceContainer = VocaColors.Surface,
     outline = VocaColors.BorderSubtle,
     outlineVariant = Color(0x14FFFFFF),
     error = VocaColors.Danger,

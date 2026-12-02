@@ -17,7 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.vocamoney.R
 import com.vocamoney.core.designsystem.EmptyHalo
-import com.vocamoney.core.designsystem.NeonButton
+import com.vocamoney.core.designsystem.PillButton
 import com.vocamoney.core.designsystem.SectionScreen
 import com.vocamoney.core.designsystem.Spacing
 import com.vocamoney.core.designsystem.VocaColors
@@ -43,7 +43,7 @@ fun HistoryScreen(onStartVoice: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(Spacing.s))
-            NeonButton(text = stringResource(R.string.history_first_entry), onClick = onStartVoice)
+            PillButton(text = stringResource(R.string.history_first_entry), onClick = onStartVoice)
             Spacer(Modifier.height(Spacing.s))
             Text(stringResource(R.string.coming_in_slice), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextMuted)
         }
