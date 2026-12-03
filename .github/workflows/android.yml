@@ -34,14 +34,6 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon :domain:test :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle-test.log"
 
-      - name: TEMP print schema 3
-        if: always()
-        run: |
-          f=app/schemas/com.vocamoney.data.local.VocaMoneyDatabase/3.json
-          if [ -f "$f" ]; then
-            gzip -9c "$f" | base64 -w0 | fold -w 3500 | nl -nln | while read -r n chunk; do echo "::notice title=schema-3-$n::$chunk"; done
-          fi
-
       - name: Summarise failures as annotations
         # Compile errors and failed tests show up on the PR's checks page without opening the log.
         if: failure()
