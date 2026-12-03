@@ -6,6 +6,7 @@ import com.vocamoney.domain.model.CategoryType
 import com.vocamoney.domain.model.EntryType
 import com.vocamoney.domain.model.PaymentMethod
 import com.vocamoney.domain.parser.AmountExtractor
+import com.vocamoney.domain.parser.CategoryMatcher
 import com.vocamoney.domain.parser.DraftItem
 import com.vocamoney.domain.parser.RuleBasedIntentParser
 
@@ -37,6 +38,12 @@ data class EditableItem(
             type = item.type,
             paymentMethod = item.paymentMethod,
         )
+
+        /** A row the user fills in: no amount yet, category guessed from the words if possible. */
+        fun blank(type: EntryType, description: String): EditableItem {
+            val matched = CategoryMatcher.match(description)?.takeIf { it in categoryOptions(type) }
+            return EditableItem(description, "", matched ?: CategorySeed.UNCATEGORIZED, type, PaymentMethod.UNKNOWN)
+        }
 
         /** Categories that fit an entry type, in seed order. "Chưa phân loại" fits both. */
         fun categoryOptions(type: EntryType): List<String> = CategorySeed.all

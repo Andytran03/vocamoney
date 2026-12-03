@@ -47,6 +47,8 @@ class ParserFixturesTest {
                     assertEquals(want["category_id"]!!.jsonPrimitive.content, got.categoryId)
                     assertEquals(want["payment_method"]!!.jsonPrimitive.content, got.paymentMethod.name)
                 }
+                val missing = expected["items_missing_amount"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+                assertEquals("items missing an amount", missing, actual.itemsMissingAmount)
             }
             "CLARIFICATION" -> {
                 require(actual is ParseResult.NeedClarification) { "expected a clarification" }

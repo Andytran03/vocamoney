@@ -19,6 +19,7 @@ import com.vocamoney.domain.parser.DeferredIntent
 import com.vocamoney.domain.parser.IntentParser
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.domain.parser.ParseResult
+import com.vocamoney.domain.parser.RuleBasedIntentParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,7 +117,9 @@ class VoiceViewModel(
         _state.value = when (result) {
             is ParseResult.Draft -> VoiceUiState.Preview(
                 origin = DraftOrigin(newKey(), transcript, provider, source, result.occurredAtUtc),
-                items = result.items.map(EditableItem::from),
+                items = result.items.map(EditableItem::from) + result.itemsMissingAmount.map { description ->
+                    EditableItem.blank(result.items.first().type, description)
+                },
             )
             is ParseResult.NeedClarification -> VoiceUiState.Clarify(transcript, result.reason, result.description)
             is ParseResult.Deferred -> VoiceUiState.Deferred(transcript, result.intent)
@@ -127,6 +130,12 @@ class VoiceViewModel(
     fun onItemChange(index: Int, item: EditableItem) = updatePreview { preview ->
         if (index !in preview.items.indices) preview
         else preview.copy(items = preview.items.toMutableList().also { it[index] = item }, saveFailed = false)
+    }
+
+    /** Adds an empty row, e.g. for something the sentence forgot (VOI-05). */
+    fun onAddItem() = updatePreview { preview ->
+        if (preview.items.size >= RuleBasedIntentParser.MAX_ITEMS) preview
+        else preview.copy(items = preview.items + EditableItem.blank(preview.items.first().type, ""))
     }
 
     fun onItemRemove(index: Int) = updatePreview { preview ->

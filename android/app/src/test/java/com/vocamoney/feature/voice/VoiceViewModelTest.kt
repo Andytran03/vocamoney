@@ -107,6 +107,35 @@ class VoiceViewModelTest {
         assertTrue(await { repository.observeHistory().first() }.isEmpty())
     }
 
+    @Test fun forgottenAmountBecomesARowToFill() {
+        val vm = viewModel()
+        vm.onTypedSubmit("Cà phê 35k và bánh mì")
+        val preview = await { vm.state.first { it is VoiceUiState.Preview } } as VoiceUiState.Preview
+        assertEquals(listOf("Cà phê", "Bánh mì"), preview.items.map { it.description })
+        assertEquals("FOOD_BREAKFAST", preview.items[1].categoryId)
+        assertFalse("the empty amount blocks saving", preview.canSave)
+
+        vm.onItemChange(1, preview.items[1].copy(amountText = "25k"))
+        assertEquals(60_000L, (vm.state.value as VoiceUiState.Preview).total)
+        vm.onSave()
+        await { vm.state.first { it is VoiceUiState.Saved } }
+        assertEquals(2, await { repository.observeHistory().first() }.size)
+    }
+
+    @Test fun addAndRemoveRowsRecalculateTheTotal() {
+        val vm = viewModel()
+        vm.onTypedSubmit("Mua rau 30k và thịt 90k")
+        await { vm.state.first { it is VoiceUiState.Preview } }
+        vm.onAddItem()
+        var preview = vm.state.value as VoiceUiState.Preview
+        assertEquals(3, preview.items.size)
+        assertEquals(null, preview.total)
+        vm.onItemRemove(2)
+        vm.onItemRemove(0)
+        preview = vm.state.value as VoiceUiState.Preview
+        assertEquals(90_000L, preview.total)
+    }
+
     @Test fun missingAmountAsksInsteadOfSaving() {
         val vm = viewModel()
         vm.onTypedSubmit("Mua cà phê")

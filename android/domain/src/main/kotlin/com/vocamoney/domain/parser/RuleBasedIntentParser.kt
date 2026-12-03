@@ -57,7 +57,9 @@ class RuleBasedIntentParser : IntentParser {
         val income = isIncome(lower)
         val payment = detectPayment(lower)
         val relative = detectDate(lower)
-        val segments = descriptionSegments(text, amounts)
+        val layout = descriptionSegments(text, amounts)
+        val segments = layout.segments
+        val payments = itemPayments(text, amounts, layout.amountFirst, payment)
         val items = amounts.mapIndexed { index, match ->
             val segment = segments[index]
             val matched = CategoryMatcher.match(segment) ?: if (amounts.size == 1) CategoryMatcher.match(text) else null
@@ -76,7 +78,7 @@ class RuleBasedIntentParser : IntentParser {
                 amount = AmountVnd.of(match.dong)!!,
                 categoryId = categoryId,
                 type = if (income) EntryType.INCOME else EntryType.EXPENSE,
-                paymentMethod = payment,
+                paymentMethod = payments[index],
                 categoryGuessed = categoryId == CategorySeed.UNCATEGORIZED,
             )
         }
@@ -85,18 +87,51 @@ class RuleBasedIntentParser : IntentParser {
             items.size > 1 -> DraftIntent.MULTI_EXPENSE
             else -> DraftIntent.EXPENSE
         }
-        return ParseResult.Draft(intent, items, relative, RelativeDateResolver.resolve(relative, context))
+        // Words after the last amount that name something else ("cà phê 35k và bánh mì") become
+        // a row without an amount for the user to fill in, instead of being dropped.
+        val missing = if (layout.amountFirst) {
+            emptyList()
+        } else {
+            listOfNotNull(cleanDescription(text.substring(amounts.last().end)).takeIf { it.any(Char::isLetter) && it.length >= 2 })
+        }
+        return ParseResult.Draft(intent, items, relative, RelativeDateResolver.resolve(relative, context), missing)
+    }
+
+    private class Layout(val segments: List<String>, val amountFirst: Boolean)
+
+    /**
+     * Payment method per item: the words right after each amount ("rau 30k tiền mặt, thịt 90k
+     * chuyển khoản"). When no item names one, the sentence-wide method applies to every item.
+     */
+    private fun itemPayments(
+        text: String,
+        amounts: List<AmountExtractor.Match>,
+        amountFirst: Boolean,
+        sentencePayment: PaymentMethod,
+    ): List<PaymentMethod> {
+        val zones = amounts.mapIndexed { i, m ->
+            val end = if (i + 1 < amounts.size) amounts[i + 1].start else text.length
+            if (amountFirst) {
+                text.substring(m.end, end)
+            } else {
+                val after = text.substring(m.end, end)
+                val cut = ITEM_SEPARATOR.find(after)?.range?.first ?: after.length
+                after.substring(0, cut)
+            }
+        }
+        val perItem = zones.map { detectPayment(it.lowercase()) }
+        return if (perItem.all { it == PaymentMethod.UNKNOWN }) amounts.map { sentencePayment } else perItem
     }
 
     /**
      * The words that describe each amount. Usually the words before it ("cà phê 35k"); when the
      * sentence starts with the amount ("35k cà phê") the words after it.
      */
-    private fun descriptionSegments(text: String, amounts: List<AmountExtractor.Match>): List<String> {
+    private fun descriptionSegments(text: String, amounts: List<AmountExtractor.Match>): Layout {
         val before = amounts.mapIndexed { i, m -> text.substring(if (i == 0) 0 else amounts[i - 1].end, m.start) }
-        if (cleanDescription(before.first()).isNotBlank()) return before
+        if (cleanDescription(before.first()).isNotBlank()) return Layout(before, amountFirst = false)
         val after = amounts.mapIndexed { i, m -> text.substring(m.end, if (i + 1 < amounts.size) amounts[i + 1].start else text.length) }
-        return if (after.any { cleanDescription(it).isNotBlank() }) after else before
+        return if (after.any { cleanDescription(it).isNotBlank() }) Layout(after, amountFirst = true) else Layout(before, amountFirst = false)
     }
 
     private fun isIncome(lower: String): Boolean {
@@ -159,10 +194,11 @@ class RuleBasedIntentParser : IntentParser {
             RegexOption.IGNORE_CASE,
         )
         private val TRAILING_FILLER = Regex(
-            "(?:[\\s,;.:!?\\-]+|(?<![\\p{L}\\p{N}])(?:hết|mất|là|giá|tổng|khoảng|tầm|cỡ|bằng|qua))$",
+            "(?:[\\s,;.:!?\\-]+|(?<![\\p{L}\\p{N}])(?:hết|mất|là|giá|tổng|khoảng|tầm|cỡ|bằng|qua|nhé|nha|nhá|ạ|thôi|luôn|và|với|rồi))$",
             RegexOption.IGNORE_CASE,
         )
         private val SPACES = Regex("\\s+")
+        private val ITEM_SEPARATOR = Regex("[,;]|" + listOf("và", "với", "rồi", "thêm", "còn").joinToString("|") { VietnameseText.wordPattern(it) }, RegexOption.IGNORE_CASE)
 
         /** "Sáng nay mua bánh mì " -> "Bánh mì". */
         internal fun cleanDescription(raw: String): String {

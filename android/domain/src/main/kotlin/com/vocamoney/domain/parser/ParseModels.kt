@@ -71,6 +71,8 @@ sealed interface ParseResult {
         val items: List<DraftItem>,
         val relativeDate: RelativeDate,
         val occurredAtUtc: Long,
+        /** Things the user named without an amount; shown as rows to fill in, never saved as 0. */
+        val itemsMissingAmount: List<String> = emptyList(),
     ) : ParseResult
 
     data class NeedClarification(

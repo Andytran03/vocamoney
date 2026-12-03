@@ -45,6 +45,7 @@
     <string name="preview_category">Danh mục</string>
     <string name="preview_category_review">Chưa rõ danh mục, hãy chọn lại</string>
     <string name="preview_payment">Thanh toán</string>
+    <string name="preview_add_item">Thêm khoản</string>
     <string name="preview_remove_item">Bỏ khoản này</string>
     <string name="preview_total">Tổng</string>
     <string name="preview_total_invalid">Sửa các ô báo lỗi để xem tổng</string>

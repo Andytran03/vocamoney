@@ -67,6 +67,7 @@ import com.vocamoney.domain.model.PaymentMethod
 import com.vocamoney.domain.parser.ClarificationReason
 import com.vocamoney.domain.parser.DeferredIntent
 import com.vocamoney.domain.parser.ParseContext
+import com.vocamoney.domain.parser.RuleBasedIntentParser
 import java.time.Instant
 import java.time.ZoneId
 
@@ -83,6 +84,7 @@ fun VoiceRoute(viewModel: VoiceViewModel, onOpenHistory: () -> Unit) {
         onTypedSubmit = viewModel::onTypedSubmit,
         onItemChange = viewModel::onItemChange,
         onItemRemove = viewModel::onItemRemove,
+        onAddItem = viewModel::onAddItem,
         onSave = viewModel::onSave,
         onCancel = viewModel::onCancel,
         onRecordAnother = viewModel::onRecordAnother,
@@ -103,6 +105,7 @@ fun VoiceScreen(
     onTypedSubmit: (String) -> Unit,
     onItemChange: (Int, EditableItem) -> Unit,
     onItemRemove: (Int) -> Unit,
+    onAddItem: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onRecordAnother: () -> Unit,
@@ -118,7 +121,7 @@ fun VoiceScreen(
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         when (state) {
-            is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onSave, onCancel)
+            is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onAddItem, onSave, onCancel)
             is VoiceUiState.Saved -> SavedContent(state, onRecordAnother, onOpenHistory)
             else -> CaptureContent(state, micAvailable, micSimulated, onMicTap, onTypedSubmit)
         }
@@ -258,6 +261,7 @@ private fun PreviewContent(
     state: VoiceUiState.Preview,
     onItemChange: (Int, EditableItem) -> Unit,
     onItemRemove: (Int) -> Unit,
+    onAddItem: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -293,6 +297,14 @@ private fun PreviewContent(
             onChange = { onItemChange(index, it) },
             onRemove = { onItemRemove(index) },
         )
+    }
+
+    if (state.items.size < RuleBasedIntentParser.MAX_ITEMS) {
+        TextButton(onClick = onAddItem, enabled = !state.saving) {
+            DuoIcon(DuoGlyph.PLUS, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(Spacing.s))
+            Text(stringResource(R.string.preview_add_item), style = MaterialTheme.typography.labelLarge, color = VocaColors.BrandGreen)
+        }
     }
 
     GlassCard {
