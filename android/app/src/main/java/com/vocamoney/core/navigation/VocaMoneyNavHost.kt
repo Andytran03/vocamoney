@@ -55,7 +55,7 @@ import com.vocamoney.feature.history.EntryDetailViewModel
 import com.vocamoney.feature.history.HistoryScreen
 import kotlinx.coroutines.launch
 import com.vocamoney.feature.settings.SettingsScreen
-import com.vocamoney.domain.ledger.HistoryGrouping
+import com.vocamoney.domain.ledger.DashboardStats
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.feature.voice.VoiceRoute
 import com.vocamoney.feature.voice.VoiceViewModel
@@ -92,8 +92,8 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
     val history by historyFlow.collectAsStateWithLifecycle(initialValue = null)
     val lastDeletion by app.ledgerRepository.lastDeletion.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val monthExpenses = remember(history) {
-        HistoryGrouping.expensesInMonth(history.orEmpty(), System.currentTimeMillis(), ZoneId.of(ParseContext.DEFAULT_ZONE))
+    val stats = remember(history) {
+        DashboardStats.compute(history.orEmpty(), System.currentTimeMillis(), ZoneId.of(ParseContext.DEFAULT_ZONE))
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -119,11 +119,7 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
                 modifier = Modifier.padding(innerPadding),
             ) {
                 composable(TopLevelDestination.DASHBOARD.route) {
-                    DashboardScreen(
-                        spentThisMonthDong = monthExpenses.sumOf { it.amountDong },
-                        expenseCountThisMonth = monthExpenses.size,
-                        onStartVoice = openVoice,
-                    )
+                    DashboardScreen(stats = stats, onStartVoice = openVoice)
                 }
                 composable(TopLevelDestination.HISTORY.route) {
                     HistoryScreen(

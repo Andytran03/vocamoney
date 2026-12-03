@@ -105,7 +105,10 @@
     <string name="dashboard_bank_title">Hộp thư ngân hàng</string>
     <string name="dashboard_bank_later">Tùy chọn, có ở Sprint 3</string>
     <string name="dashboard_by_category">Chi theo danh mục</string>
-    <string name="dashboard_by_category_later">Biểu đồ theo danh mục có ở lát L5, khi đã ghi được khoản chi.</string>
+    <string name="dashboard_by_category_empty">Chưa có khoản chi nào trong tháng này.</string>
+    <string name="dashboard_today">Hôm nay %1$s</string>
+    <string name="dashboard_income_line">Thu tháng này %1$s · Còn lại %2$s</string>
+    <string name="dashboard_week">7 ngày qua</string>
 
     <string name="history_title">Lịch sử</string>
     <string name="history_empty">Chưa có giao dịch nào</string>
