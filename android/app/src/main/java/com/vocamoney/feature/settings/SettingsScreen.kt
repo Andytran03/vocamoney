@@ -4,13 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vocamoney.R
+import com.vocamoney.core.designsystem.DuoGlyph
+import com.vocamoney.core.designsystem.DuoIcon
 import com.vocamoney.core.designsystem.ListRow
 import com.vocamoney.core.designsystem.PillTone
 import com.vocamoney.core.designsystem.SectionLabel
@@ -37,7 +32,7 @@ fun SettingsScreen(categoryCount: Int) {
         SectionLabel(stringResource(R.string.settings_group_permissions))
         Column(Modifier.fillMaxWidth().glass().padding(vertical = Spacing.xs)) {
             ListRow(
-                icon = Icons.Outlined.Mic,
+                glyph = DuoGlyph.MIC,
                 title = stringResource(R.string.settings_mic),
                 subtitle = stringResource(R.string.settings_mic_note),
                 trailing = { StatusPill(stringResource(R.string.settings_not_requested), PillTone.Neutral) },
@@ -47,13 +42,13 @@ fun SettingsScreen(categoryCount: Int) {
         SectionLabel(stringResource(R.string.settings_group_privacy))
         Column(Modifier.fillMaxWidth().glass().padding(vertical = Spacing.xs)) {
             ListRow(
-                icon = Icons.Outlined.Lock,
+                glyph = DuoGlyph.LOCK,
                 title = stringResource(R.string.settings_raw_audio),
                 subtitle = stringResource(R.string.settings_raw_audio_note),
-                trailing = { Icon(Icons.Rounded.Check, contentDescription = null, tint = VocaColors.BrandGreen, modifier = Modifier.size(20.dp)) },
+                trailing = { DuoIcon(DuoGlyph.CHECK, contentDescription = null, color = VocaColors.BrandGreen, modifier = Modifier.size(22.dp)) },
             )
             ListRow(
-                icon = Icons.Outlined.Smartphone,
+                glyph = DuoGlyph.PHONE,
                 title = stringResource(R.string.settings_local_data),
                 subtitle = stringResource(R.string.settings_privacy_note),
             )
@@ -62,7 +57,7 @@ fun SettingsScreen(categoryCount: Int) {
         SectionLabel(stringResource(R.string.settings_group_data))
         Column(Modifier.fillMaxWidth().glass().padding(vertical = Spacing.xs)) {
             ListRow(
-                icon = Icons.Outlined.Category,
+                glyph = DuoGlyph.CATEGORY,
                 title = stringResource(R.string.settings_categories_title),
                 subtitle = stringResource(R.string.settings_categories, categoryCount),
             )

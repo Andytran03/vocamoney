@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +18,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.vocamoney.R
+import com.vocamoney.core.designsystem.DuoGlyph
 import com.vocamoney.core.designsystem.GlassCard
 import com.vocamoney.core.designsystem.MicButton
 import com.vocamoney.core.designsystem.PillTone
@@ -49,7 +48,7 @@ fun VoiceScreen() {
             modifier = Modifier.semantics { heading() },
         )
         MicButton(
-            icon = Icons.Rounded.Mic,
+            glyph = DuoGlyph.MIC,
             contentDescription = stringResource(R.string.voice_mic_description),
             enabled = false,
             onClick = {},
