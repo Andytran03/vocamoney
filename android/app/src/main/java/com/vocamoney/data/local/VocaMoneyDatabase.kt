@@ -8,12 +8,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.vocamoney.data.local.dao.AuditDao
+import com.vocamoney.data.local.dao.BankDao
 import com.vocamoney.data.local.dao.ChallengeDao
 import com.vocamoney.data.local.dao.CategoryDao
 import com.vocamoney.data.local.dao.LedgerDao
 import com.vocamoney.data.local.dao.SavingDao
 import com.vocamoney.data.local.dao.VoiceSessionDao
 import com.vocamoney.data.local.entity.AuditEventEntity
+import com.vocamoney.data.local.entity.BankEntryAllocationEntity
+import com.vocamoney.data.local.entity.BankTransactionEntity
+import com.vocamoney.data.local.entity.ProcessedNotificationEntity
 import com.vocamoney.data.local.entity.CategoryEntity
 import com.vocamoney.data.local.entity.ChallengeDayEntity
 import com.vocamoney.data.local.entity.ChallengeEnrollmentEntity
@@ -27,6 +31,7 @@ import com.vocamoney.domain.model.CategorySeed
 /**
  * v1 (L0): ledger entries, voice sessions, categories. v2 (L4): audit events.
  * v3 (S1): saving goals and saving entries. v4 (S3): challenge enrolments, days and pauses.
+ * v5 (L7): bank transactions, their ledger allocations and processed notification keys.
  * Every version's schema JSON is committed under app/schemas and has a migration test.
  */
 @Database(
@@ -34,8 +39,9 @@ import com.vocamoney.domain.model.CategorySeed
         LedgerEntryEntity::class, VoiceSessionEntity::class, CategoryEntity::class, AuditEventEntity::class,
         SavingGoalEntity::class, SavingEntryEntity::class,
         ChallengeEnrollmentEntity::class, ChallengeDayEntity::class, ChallengePauseEntity::class,
+        BankTransactionEntity::class, BankEntryAllocationEntity::class, ProcessedNotificationEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class VocaMoneyDatabase : RoomDatabase() {
@@ -45,6 +51,7 @@ abstract class VocaMoneyDatabase : RoomDatabase() {
     abstract fun auditDao(): AuditDao
     abstract fun savingDao(): SavingDao
     abstract fun challengeDao(): ChallengeDao
+    abstract fun bankDao(): BankDao
 
     companion object {
         const val NAME = "vocamoney.db"

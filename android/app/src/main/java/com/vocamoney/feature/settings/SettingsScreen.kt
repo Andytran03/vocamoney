@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,10 +62,11 @@ sealed interface SettingsMessage {
 }
 
 @Composable
-fun SettingsRoute(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () -> Unit) {
+fun SettingsRoute(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () -> Unit, onOpenBankInbox: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<SettingsMessage?>(null) }
+    var enabledSources by remember { mutableStateOf(app.bankPrefs.enabledSources) }
     val zone = ZoneId.of(ParseContext.DEFAULT_ZONE)
     // The user picks where the file goes (Storage Access Framework); the app needs no storage permission.
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -102,6 +104,13 @@ fun SettingsRoute(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () -> Un
             }
         },
         onReplayIntro = onReplayIntro,
+        bankSources = app.bankRepository.sources.map { it.sourceId to it.displayName },
+        enabledSources = enabledSources,
+        onToggleSource = { id, on ->
+            app.bankPrefs.setEnabled(id, on)
+            enabledSources = app.bankPrefs.enabledSources
+        },
+        onOpenBankInbox = onOpenBankInbox,
     )
 }
 
@@ -117,8 +126,28 @@ fun SettingsScreen(
     onClearTranscripts: () -> Unit = {},
     onDeleteAll: () -> Unit = {},
     onReplayIntro: () -> Unit = {},
+    bankSources: List<Pair<String, String>> = emptyList(),
+    enabledSources: Set<String> = emptySet(),
+    onToggleSource: (String, Boolean) -> Unit = { _, _ -> },
+    onOpenBankInbox: () -> Unit = {},
 ) {
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
+    // Turning a source on is explained first (BNK-01); turning it off needs no question.
+    var confirmSource by rememberSaveable { mutableStateOf<String?>(null) }
+    confirmSource?.let { id ->
+        AlertDialog(
+            onDismissRequest = { confirmSource = null },
+            title = { Text(stringResource(R.string.settings_bank_on_title)) },
+            text = { Text(stringResource(R.string.settings_bank_on_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSource = null
+                    onToggleSource(id, true)
+                }) { Text(stringResource(R.string.settings_bank_on_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSource = null }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
     if (confirmDeleteAll) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
@@ -152,6 +181,36 @@ fun SettingsScreen(
                     }
                 },
             )
+        }
+
+        SectionLabel(stringResource(R.string.settings_group_bank))
+        Column(Modifier.fillMaxWidth().glass().padding(vertical = Spacing.xs)) {
+            if (bankSources.isEmpty()) {
+                ListRow(
+                    glyph = DuoGlyph.WALLET,
+                    title = stringResource(R.string.settings_bank_none),
+                    subtitle = stringResource(R.string.settings_bank_none_note),
+                )
+            }
+            bankSources.forEach { (id, name) ->
+                val on = id in enabledSources
+                ListRow(
+                    glyph = DuoGlyph.WALLET,
+                    title = name,
+                    subtitle = stringResource(R.string.settings_bank_source_note),
+                    trailing = {
+                        Switch(checked = on, onCheckedChange = { want -> if (want) confirmSource = id else onToggleSource(id, false) })
+                    },
+                )
+            }
+            if (bankSources.isNotEmpty()) {
+                ListRow(
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenBankInbox),
+                    glyph = DuoGlyph.INBOX,
+                    title = stringResource(R.string.settings_bank_inbox),
+                    subtitle = stringResource(R.string.settings_bank_inbox_note),
+                )
+            }
         }
 
         SectionLabel(stringResource(R.string.settings_group_privacy))

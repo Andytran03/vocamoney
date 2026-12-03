@@ -1,6 +1,10 @@
 package com.vocamoney
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
+import com.vocamoney.data.bank.BankPrefs
+import com.vocamoney.data.bank.BankRepository
+import com.vocamoney.domain.bank.MockBankAdapter
 import com.vocamoney.data.ledger.LedgerRepository
 import com.vocamoney.data.local.VocaMoneyDatabase
 import com.vocamoney.data.challenge.ChallengeRepository
@@ -23,6 +27,18 @@ class VocaMoneyApp : Application() {
 
     /** Thử thách (S3). Enrolments snapshot this zone (Asia/Ho_Chi_Minh, no DST). */
     val challengeRepository: ChallengeRepository by lazy { ChallengeRepository(database, java.time.ZoneId.of(ParseContext.DEFAULT_ZONE)) }
+
+    val bankPrefs: BankPrefs by lazy { BankPrefs(this) }
+
+    /**
+     * Bank inbox (L7–L8). Only the made-up "Ngân hàng Mẫu" exists, and only in debug builds;
+     * no real bank is supported until one passes Gate 1 (L9).
+     */
+    val bankRepository: BankRepository by lazy {
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val adapters = if (debuggable) listOf(MockBankAdapter(java.time.ZoneId.of(ParseContext.DEFAULT_ZONE))) else emptyList()
+        BankRepository(database, ledgerRepository, adapters, bankPrefs)
+    }
 
     /** The platform recognizer in Vietnamese (L3). */
     val speechInput: SpeechInput by lazy { AndroidSpeechInput(this) }

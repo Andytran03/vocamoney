@@ -2,8 +2,12 @@ package com.vocamoney.data.ledger
 
 import androidx.room.withTransaction
 import com.vocamoney.data.local.VocaMoneyDatabase
+import com.vocamoney.data.local.entity.BankEntryAllocationEntity
 import com.vocamoney.data.local.entity.LedgerEntryEntity
 import com.vocamoney.data.local.entity.VoiceSessionEntity
+import com.vocamoney.domain.bank.AllocationCheck
+import com.vocamoney.domain.bank.BankAllocation
+import com.vocamoney.domain.bank.BankTxStatus
 import com.vocamoney.domain.ledger.CsvExport
 import com.vocamoney.domain.ledger.HistoryLine
 import com.vocamoney.domain.model.AmountVnd
@@ -47,7 +51,30 @@ data class SaveRequest(
     val source: EntrySource,
     val occurredAtUtc: Long,
     val items: List<ConfirmedItem>,
+    /** L7–L8: the bank transaction these rows pay for. Linked in the same transaction. */
+    val bankLink: BankLink? = null,
 )
+
+/**
+ * Ties a save to one bank transaction. The rows must add up to the bank amount, or less when
+ * the user accepted the visible difference; never more (BR-05). [markAs] is LINKED or TRANSFER.
+ */
+data class BankLink(
+    val transactionId: String,
+    val markAs: BankTxStatus = BankTxStatus.LINKED,
+    val allowUnallocated: Boolean = false,
+)
+
+enum class BankRefusal {
+    /** Gone, or someone already handled it (e.g. linked from another screen). */
+    NOT_PENDING,
+
+    /** The bank did not give an amount, so nothing can be allocated against it. */
+    NO_AMOUNT,
+
+    /** The rows add up to more than the bank amount, or less without the user's OK. */
+    NOT_BALANCED,
+}
 
 sealed interface SaveOutcome {
     val sessionId: String
@@ -57,7 +84,16 @@ sealed interface SaveOutcome {
 
     /** The same key was saved before; nothing new was written. */
     data class AlreadySaved(override val sessionId: String, override val entryIds: List<String>) : SaveOutcome
+
+    /** Nothing was written: the bank link did not hold (L7–L8). */
+    data class BankRefused(val reason: BankRefusal) : SaveOutcome {
+        override val sessionId: String get() = ""
+        override val entryIds: List<String> get() = emptyList()
+    }
 }
+
+/** Thrown inside the transaction so nothing is kept; turned into [SaveOutcome.BankRefused]. */
+private class BankRefusedException(val reason: BankRefusal) : Exception()
 
 /** The only writer of the ledger in L1. Reads only confirmed entries for history and totals. */
 class LedgerRepository(
@@ -72,7 +108,15 @@ class LedgerRepository(
     suspend fun save(request: SaveRequest): SaveOutcome {
         require(request.items.isNotEmpty()) { "nothing to save" }
         require(request.items.size <= MAX_ITEMS) { "too many items" }
-        return db.withTransaction {
+        return try {
+            saveInTransaction(request)
+        } catch (e: BankRefusedException) {
+            SaveOutcome.BankRefused(e.reason)
+        }
+    }
+
+    private suspend fun saveInTransaction(request: SaveRequest): SaveOutcome =
+        db.withTransaction {
             val sessions = db.voiceSessionDao()
             val ledger = db.ledgerDao()
             val existing = sessions.findByIdempotencyKey(request.idempotencyKey)
@@ -90,7 +134,7 @@ class LedgerRepository(
                         transcript = request.transcript,
                         recognizerProvider = request.recognizerProvider,
                         errorCode = null,
-                        linkedBankTransactionId = null,
+                        linkedBankTransactionId = request.bankLink?.transactionId,
                         idempotencyKey = request.idempotencyKey,
                         retentionExpiresAt = now + TRANSCRIPT_RETENTION_MILLIS,
                     ),
@@ -115,9 +159,26 @@ class LedgerRepository(
                     )
                 }
                 ledger.insertAll(entries)
+                request.bankLink?.let { link(it, entries, now) }
                 db.auditDao().insertAll(entries.map { audit(it.id, AuditAction.CREATE, "Tạo: ${describe(it)}", null, it, now) })
                 SaveOutcome.Saved(sessionId, entries.map { it.id })
             }
+        }
+
+    /** Checks and writes the bank allocations; any refusal rolls the whole save back. */
+    private suspend fun link(link: BankLink, entries: List<LedgerEntryEntity>, now: Long) {
+        val bank = db.bankDao()
+        val tx = bank.getTransaction(link.transactionId)
+        if (tx == null || tx.status != BankTxStatus.PENDING_REVIEW) throw BankRefusedException(BankRefusal.NOT_PENDING)
+        val amount = tx.amountVnd ?: throw BankRefusedException(BankRefusal.NO_AMOUNT)
+        when (BankAllocation.check(amount, entries.map { it.amountVnd })) {
+            AllocationCheck.Balanced -> Unit
+            is AllocationCheck.Unallocated -> if (!link.allowUnallocated) throw BankRefusedException(BankRefusal.NOT_BALANCED)
+            else -> throw BankRefusedException(BankRefusal.NOT_BALANCED)
+        }
+        bank.insertAllocations(entries.map { BankEntryAllocationEntity(newId(), tx.id, it.id, it.amountVnd) })
+        if (bank.moveStatus(tx.id, BankTxStatus.PENDING_REVIEW.name, link.markAs.name, now) != 1) {
+            throw BankRefusedException(BankRefusal.NOT_PENDING)
         }
     }
 
@@ -173,13 +234,38 @@ class LedgerRepository(
     ): List<String> = db.withTransaction {
         val ledger = db.ledgerDao()
         val now = clock()
+        val bank = db.bankDao()
+        val touchedTx = mutableSetOf<String>()
         val changed = ids.mapNotNull { id ->
             val entry = ledger.getById(id)?.takeIf { it.status == from } ?: return@mapNotNull null
+            val txIds = bank.allocationsForEntry(id).map { it.bankTransactionId }
+            // A bank payment that was linked again after this delete would be counted twice: keep it deleted.
+            if (to == EntryStatus.CONFIRMED && txIds.any { tx -> bank.confirmedEntries(tx, ids).isNotEmpty() }) return@mapNotNull null
+            touchedTx += txIds
             ledger.setStatus(id, to.name, now)
             audit(id, action, "$verb: ${describe(entry)}", entry, entry.copy(status = to, updatedAtUtc = now), now)
         }
+        touchedTx.forEach { syncBankStatus(it, now) }
         db.auditDao().insertAll(changed)
         changed.map { it.entityId }
+    }
+
+    /**
+     * A bank payment whose entries were all deleted goes back to the inbox; restoring them takes
+     * it out again. So deleting never loses the payment and never counts it twice.
+     */
+    private suspend fun syncBankStatus(txId: String, now: Long) {
+        val bank = db.bankDao()
+        val tx = bank.getTransaction(txId) ?: return
+        val confirmed = bank.confirmedEntries(txId, emptyList())
+        when {
+            confirmed.isEmpty() && (tx.status == BankTxStatus.LINKED || tx.status == BankTxStatus.TRANSFER) ->
+                bank.moveStatus(txId, tx.status.name, BankTxStatus.PENDING_REVIEW.name, now)
+            confirmed.isNotEmpty() && tx.status == BankTxStatus.PENDING_REVIEW -> {
+                val transfer = confirmed.all { db.ledgerDao().getById(it)?.type == EntryType.TRANSFER }
+                bank.moveStatus(txId, tx.status.name, (if (transfer) BankTxStatus.TRANSFER else BankTxStatus.LINKED).name, now)
+            }
+        }
     }
 
     /** Clears sentences older than the retention period. Called when the app starts (L6). */
@@ -189,11 +275,14 @@ class LedgerRepository(
     suspend fun clearAllTranscripts(): Int = db.voiceSessionDao().clearAllTranscripts(clock())
 
     /**
-     * "Xóa toàn bộ dữ liệu": every entry, sentence and log row, every saving goal (S1) and challenge (S3).
+     * "Xóa toàn bộ dữ liệu": every entry, sentence and log row, every saving goal (S1), challenge (S3) and bank transaction (L7).
      * Categories stay (they are the app's).
      */
     suspend fun deleteAllData() {
         db.withTransaction {
+            db.bankDao().deleteAllAllocations()
+            db.bankDao().deleteAllTransactions()
+            db.bankDao().deleteAllProcessed()
             db.challengeDao().deleteAllDays()
             db.challengeDao().deleteAllPauses()
             db.challengeDao().deleteAllEnrollments()

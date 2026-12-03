@@ -90,8 +90,10 @@ fun VoiceRoute(
     onOpenHistory: () -> Unit,
     onOpenGrow: () -> Unit = {},
     onOpenGoal: (String) -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val bankContext by viewModel.bankContext.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // The microphone permission is asked only when the user taps the mic (VOI-01, BR-01).
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -128,6 +130,13 @@ fun VoiceRoute(
         onSavingConfirm = viewModel::onSavingConfirm,
         onOpenGrow = onOpenGrow,
         onOpenGoal = onOpenGoal,
+        bankMode = viewModel.bankMode,
+        bankContext = bankContext,
+        onBack = onBack ?: {},
+        onBankChoice = viewModel::onBankChoice,
+        onSaveWithoutBank = viewModel::onSaveWithoutBank,
+        onAcceptRemainder = viewModel::onAcceptRemainder,
+        onUnlinkBank = viewModel::onUnlinkBank,
     )
 }
 
@@ -157,6 +166,13 @@ fun VoiceScreen(
     onSavingConfirm: () -> Unit = {},
     onOpenGrow: () -> Unit = {},
     onOpenGoal: (String) -> Unit = {},
+    bankMode: Boolean = false,
+    bankContext: BankAttachment? = null,
+    onBack: () -> Unit = {},
+    onBankChoice: (String?) -> Unit = {},
+    onSaveWithoutBank: () -> Unit = {},
+    onAcceptRemainder: (Boolean) -> Unit = {},
+    onUnlinkBank: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -167,9 +183,14 @@ fun VoiceScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
+        if (bankMode && state !is VoiceUiState.Saved) BankContextHeader(bankContext, onBack)
         when (state) {
-            is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onAddItem, onSave, onCancel)
-            is VoiceUiState.Saved -> SavedContent(state, onRecordAnother, onOpenHistory, onUndoSave)
+            is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onAddItem, onSave, onCancel) {
+                BankPreviewPanel(state, canUnlink = !bankMode, onAcceptRemainder = onAcceptRemainder, onUnlink = onUnlinkBank)
+            }
+            is VoiceUiState.BankChoose -> BankChooseContent(state, onBankChoice, onCancel)
+            is VoiceUiState.BankNoMatch -> BankNoMatchContent(state, onSaveWithoutBank, onCancel)
+            is VoiceUiState.Saved -> SavedContent(state, if (bankMode) onBack else onRecordAnother, onOpenHistory, onUndoSave)
             is VoiceUiState.SavingPreview -> SavingPreviewContent(state, onSavingChange, onSavingConfirm, onCancel)
             is VoiceUiState.SavingSaved -> SavingSavedContent(state, onRecordAnother, onOpenGoal)
             else -> CaptureContent(
@@ -357,6 +378,7 @@ private fun PreviewContent(
     onAddItem: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
+    bankPanel: @Composable () -> Unit = {},
 ) {
     Text(
         text = stringResource(R.string.preview_title),
@@ -399,6 +421,8 @@ private fun PreviewContent(
             Text(stringResource(R.string.preview_add_item), style = MaterialTheme.typography.labelLarge, color = VocaColors.BrandGreen)
         }
     }
+
+    bankPanel()
 
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {

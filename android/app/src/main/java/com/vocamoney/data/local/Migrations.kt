@@ -66,4 +66,35 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+/** v5 (L7): bank transactions, allocations, processed notification keys. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `bank_transactions` (`id` TEXT NOT NULL, `source_id` TEXT NOT NULL, " +
+                "`source_package` TEXT NOT NULL, `source_reference` TEXT, `direction` TEXT NOT NULL, `amount_vnd` INTEGER, " +
+                "`occurred_at_utc` INTEGER, `received_at_utc` INTEGER NOT NULL, `counterparty` TEXT, `status` TEXT NOT NULL, " +
+                "`fingerprint` TEXT NOT NULL, `created_at_utc` INTEGER NOT NULL, `updated_at_utc` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_bank_transactions_fingerprint` ON `bank_transactions` (`fingerprint`)")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_bank_transactions_status_received_at_utc` ON `bank_transactions` (`status`, `received_at_utc`)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `bank_entry_allocations` (`id` TEXT NOT NULL, `bank_transaction_id` TEXT NOT NULL, " +
+                "`ledger_entry_id` TEXT NOT NULL, `allocated_amount_vnd` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`bank_transaction_id`) REFERENCES `bank_transactions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`ledger_entry_id`) REFERENCES `ledger_entries`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_bank_entry_allocations_bank_transaction_id_ledger_entry_id` " +
+                "ON `bank_entry_allocations` (`bank_transaction_id`, `ledger_entry_id`)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_bank_entry_allocations_ledger_entry_id` ON `bank_entry_allocations` (`ledger_entry_id`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `processed_notifications` (`key` TEXT NOT NULL, `expires_at_utc` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_processed_notifications_expires_at_utc` ON `processed_notifications` (`expires_at_utc`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

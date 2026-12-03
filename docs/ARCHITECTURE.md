@@ -78,7 +78,14 @@ Quy ước:
 - Enum lưu dạng TEXT theo tên.
 - Schema được Room xuất ra `android/app/schemas/` khi build và **phải được commit** (CI báo lỗi nếu thiếu hoặc khác). L1 không đổi schema. Từ v2 trở đi mọi thay đổi schema cần migration và test migration.
 
-Các bảng `bank_transactions`, `bank_entry_allocations`, `processed_notifications` (L7, L8) và `user_rules` (P1) chưa có. `MigrationTest` dựng DB v1 thật từ `1.json` rồi mở bằng phiên bản mới nhất để kiểm tra migration.
+Schema v5 (L7) thêm `bank_transactions` (chỉ các trường đã tách, không giữ văn bản gốc; `fingerprint` duy nhất để chống trùng), `bank_entry_allocations` (một giao dịch ngân hàng trả cho một hoặc nhiều khoản sổ cái, tổng không vượt số ngân hàng) và `processed_notifications` (băm của thông báo đã nhận, giữ 7 ngày). `user_rules` (P1) chưa có. `MigrationTest` dựng DB thật từ từng `N.json` rồi mở bằng phiên bản mới nhất để kiểm tra migration.
+
+## Ngân hàng (L7–L8, tùy chọn)
+
+- Chỉ có nguồn giả "Ngân hàng Mẫu" (`MockBankAdapter`, định dạng tự đặt), và chỉ trong bản debug. Bản release ghi rõ "Chưa hỗ trợ ngân hàng nào". Ngân hàng thật là L9, chờ Cổng 1.
+- Nguồn tắt mặc định; bật phải qua hộp giải thích. Chỉ gói trong danh sách cho phép mới được đọc. OTP, quảng cáo, giao dịch thất bại bị bỏ. Thiếu trường thì để trống, không đoán.
+- Giao dịch chờ không tính vào tổng. Mọi ghi vào sổ đi qua `LedgerRepository.save` với `BankLink`, trong cùng một transaction, nên một giao dịch chỉ được tính một lần. Xóa hết các khoản của một giao dịch thì nó quay lại hộp thư; khôi phục khoản cũ bị từ chối nếu giao dịch đã được ghép lại.
+- Giọng nói: mở từ hộp thư thì số tiền lấy từ ngân hàng ("Tiền ăn trưa" là đủ). Nói "85 nghìn vừa chuyển khoản là ăn trưa" thì `BankMatcher` tìm giao dịch chờ cùng số tiền trong 48 giờ: một thì gợi ý, nhiều thì người dùng chọn, không có thì không ghép.
 
 ## Riêng tư và bảo mật
 

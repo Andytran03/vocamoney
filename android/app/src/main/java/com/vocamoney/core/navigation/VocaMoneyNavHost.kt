@@ -70,6 +70,8 @@ import com.vocamoney.domain.ledger.DashboardStats
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.feature.voice.VoiceRoute
 import com.vocamoney.feature.voice.VoiceViewModel
+import com.vocamoney.feature.bank.BankInboxRoute
+import com.vocamoney.feature.bank.BankInboxViewModel
 import java.time.ZoneId
 
 /** Bottom navigation tabs, in the order given by PRD §5 and the Figma BottomNav. */
@@ -105,6 +107,9 @@ private const val GROW_CHALLENGE = "grow/challenge"
 private const val CODE_ARG = "code"
 private const val ENROLL_ARG = "enrollmentId"
 private const val ENTRY_ARG = "entryId"
+private const val BANK_INBOX = "bank/inbox"
+private const val BANK_VOICE = "bank/voice"
+private const val TX_ARG = "txId"
 
 @Composable
 fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () -> Unit = {}) {
@@ -125,6 +130,8 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
     val goals by goalsFlow.collectAsStateWithLifecycle(initialValue = null)
     val enrollmentsFlow = remember { app.challengeRepository.observeEnrollments() }
     val enrollments by enrollmentsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val bankPendingFlow = remember { app.bankRepository.observePending() }
+    val bankPending by bankPendingFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     GlowBackground {
         Scaffold(
@@ -153,6 +160,8 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
                             today = app.savingRepository.today(),
                             onOpenGrow = { navController.navigate(GROW) },
                             challenge = enrollments?.firstOrNull { it.isOpen },
+                            bankPendingCount = bankPending.size,
+                            onOpenBankInbox = { navController.navigate(BANK_INBOX) },
                         )
                     }
                     composable(GROW) {
@@ -256,7 +265,33 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
                     )
                 }
                 composable(TopLevelDestination.SETTINGS.route) {
-                    SettingsRoute(app = app, categoryCount = categoryCount, onReplayIntro = onReplayIntro)
+                    SettingsRoute(
+                        app = app,
+                        categoryCount = categoryCount,
+                        onReplayIntro = onReplayIntro,
+                        onOpenBankInbox = { navController.navigate(BANK_INBOX) },
+                    )
+                }
+                composable(BANK_INBOX) {
+                    val inboxViewModel: BankInboxViewModel = viewModel(factory = BankInboxViewModel.factory(app))
+                    BankInboxRoute(
+                        viewModel = inboxViewModel,
+                        onSpeak = { id -> navController.navigate("$BANK_VOICE/$id") },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                // UF-03: the voice screen tied to one bank transaction; the user opened it with a tap.
+                composable(
+                    route = "$BANK_VOICE/{$TX_ARG}",
+                    arguments = listOf(navArgument(TX_ARG) { type = NavType.StringType }),
+                ) { entry ->
+                    val txId = entry.arguments?.getString(TX_ARG).orEmpty()
+                    val voiceViewModel: VoiceViewModel = viewModel(key = "bank-$txId", factory = VoiceViewModel.bankFactory(app, txId))
+                    VoiceRoute(
+                        viewModel = voiceViewModel,
+                        onOpenHistory = openHistory,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
             }
         }

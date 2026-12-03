@@ -68,6 +68,8 @@ fun DashboardScreen(
     today: LocalDate = LocalDate.now(),
     onOpenGrow: () -> Unit = {},
     challenge: com.vocamoney.data.challenge.EnrollmentView? = null,
+    bankPendingCount: Int = 0,
+    onOpenBankInbox: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -120,7 +122,8 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (goals != null) GrowCard(goals, today, onOpenGrow, challenge)
-            BankInboxCard()
+            // Only when something waits; one calm line, never a popup (BNK-08).
+            if (bankPendingCount > 0) BankInboxCard(bankPendingCount, onOpenBankInbox)
             CategoryCard(stats.byCategory)
             WeekCard(stats.lastSevenDays)
         }
@@ -213,14 +216,15 @@ private fun GrowCard(goals: List<GoalSummary>, today: LocalDate, onOpenGrow: () 
     }
 }
 
-/** Amber card for the bank inbox (UF-08). It is optional and arrives in Sprint 3, and it says so. */
+/** Amber card for the bank inbox (UF-08), shown only while payments wait for review. */
 @Composable
-private fun BankInboxCard() {
+private fun BankInboxCard(count: Int, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
+            .clickable(role = Role.Button, onClick = onOpen)
             .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(VocaColors.Pending.copy(alpha = 0.14f), VocaColors.Pending.copy(alpha = 0.04f))))
             .border(1.dp, VocaColors.Pending.copy(alpha = 0.28f), shape)
             .padding(14.dp),
@@ -235,7 +239,7 @@ private fun BankInboxCard() {
         Spacer(Modifier.size(12.dp))
         Column {
             Text(stringResource(R.string.dashboard_bank_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.dashboard_bank_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.Pending)
+            Text(stringResource(R.string.dashboard_bank_pending, count), style = MaterialTheme.typography.bodyMedium, color = VocaColors.Pending)
         }
     }
 }

@@ -6,10 +6,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.vocamoney.VocaMoneyApp
+import com.vocamoney.data.bank.BankRepository
+import com.vocamoney.data.ledger.BankLink
+import com.vocamoney.data.ledger.BankRefusal
 import com.vocamoney.data.ledger.ConfirmedItem
 import com.vocamoney.data.ledger.LedgerRepository
 import com.vocamoney.data.ledger.SaveOutcome
 import com.vocamoney.data.ledger.SaveRequest
+import com.vocamoney.domain.bank.AllocationCheck
+import com.vocamoney.domain.bank.BankAllocation
+import com.vocamoney.domain.bank.BankCandidate
+import com.vocamoney.domain.bank.BankDirection
+import com.vocamoney.domain.bank.BankMatcher
+import com.vocamoney.domain.bank.BankTxStatus
+import com.vocamoney.domain.bank.BankVoice
+import com.vocamoney.domain.bank.MatchResult
 import com.vocamoney.domain.ledger.DraftTotals
 import com.vocamoney.domain.ledger.EditableItem
 import com.vocamoney.domain.model.EntrySource
@@ -53,6 +64,19 @@ data class DraftOrigin(
     val occurredAtUtc: Long,
 )
 
+/**
+ * The bank transaction a draft is tied to (L8). The amount is the bank's and is never edited;
+ * [spokenDong] is what the user said when it differs, shown as a conflict (BNK-07).
+ */
+data class BankAttachment(
+    val transactionId: String,
+    val amountDong: Long,
+    val direction: BankDirection,
+    val counterparty: String?,
+    val atUtc: Long,
+    val spokenDong: Long? = null,
+)
+
 /** A saving sentence turned into an editable proposal (slice S2). Only IDs from [goals] can be chosen. */
 sealed interface SavingProposal {
     data class NewGoal(val name: String, val targetText: String, val deadline: LocalDate?) : SavingProposal
@@ -80,10 +104,28 @@ sealed interface VoiceUiState {
         val items: List<EditableItem>,
         val saving: Boolean = false,
         val saveFailed: Boolean = false,
+        /** L8: the bank transaction these rows will be linked to. */
+        val bank: BankAttachment? = null,
+        /** The user accepted that part of the bank amount stays unallocated (BR-05). */
+        val acceptRemainder: Boolean = false,
+        val bankRefused: BankRefusal? = null,
     ) : VoiceUiState {
         val total: Long? get() = DraftTotals.total(items)
-        val canSave: Boolean get() = !saving && DraftTotals.canSave(items)
+        val allocation: AllocationCheck?
+            get() = bank?.let { b -> total?.let { BankAllocation.check(b.amountDong, items.map { it.amount!!.dong }) } }
+        val canSave: Boolean
+            get() = !saving && DraftTotals.canSave(items) && when (allocation) {
+                null, AllocationCheck.Balanced -> true
+                is AllocationCheck.Unallocated -> acceptRemainder
+                else -> false
+            }
     }
+
+    /** L8: several pending bank payments fit the sentence; the user picks one or none (BR-07). */
+    data class BankChoose(val preview: Preview, val candidates: List<BankCandidate>) : VoiceUiState
+
+    /** L8: "vừa chuyển khoản" but no pending payment of that amount; nothing is linked. */
+    data class BankNoMatch(val preview: Preview) : VoiceUiState
 
     /** VALIDATION_NEEDED: the sentence is missing an amount or the amount is unclear (VOI-06). */
     data class Clarify(val transcript: String, val reason: ClarificationReason, val description: String) : VoiceUiState
@@ -154,6 +196,9 @@ class VoiceViewModel(
     private val clock: () -> Long = System::currentTimeMillis,
     private val newKey: () -> String = { UUID.randomUUID().toString() },
     private val saving: SavingRepository? = null,
+    private val bank: BankRepository? = null,
+    /** Opened from the bank inbox: every sentence describes this transaction (UF-03). */
+    private val bankTxId: String? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<VoiceUiState>(VoiceUiState.Idle)
@@ -201,8 +246,29 @@ class VoiceViewModel(
         work = viewModelScope.launch { parse(text.trim(), TYPED_PROVIDER, EntrySource.MANUAL) }
     }
 
+    /** True when this screen was opened from the bank inbox for one transaction. */
+    val bankMode: Boolean get() = bankTxId != null
+
+    /** Shown above the mic when this screen was opened for one bank transaction. */
+    val bankContext: StateFlow<BankAttachment?> = MutableStateFlow<BankAttachment?>(null).also { flow ->
+        if (bank != null && bankTxId != null) {
+            viewModelScope.launch { flow.value = runCatching { attachmentFor(bankTxId) }.getOrNull() }
+        }
+    }
+
+    private suspend fun attachmentFor(id: String): BankAttachment? {
+        val tx = bank?.get(id) ?: return null
+        if (tx.status != BankTxStatus.PENDING_REVIEW) return null
+        val amount = tx.amountVnd ?: return null
+        return BankAttachment(tx.id, amount, tx.direction, tx.counterparty, BankRepository.occurredAt(tx))
+    }
+
     private suspend fun parse(transcript: String, provider: String, source: EntrySource) {
         _state.value = VoiceUiState.Processing(transcript)
+        if (bankTxId != null) {
+            parseForBank(transcript, provider, source)
+            return
+        }
         if (parseSaving(transcript, provider, source)) return
         val result = try {
             parser.parse(transcript, ParseContext(nowUtcMillis = clock()))
@@ -220,9 +286,94 @@ class VoiceViewModel(
                 },
             )
             is ParseResult.NeedClarification -> VoiceUiState.Clarify(transcript, result.reason, result.description)
-            is ParseResult.Deferred -> VoiceUiState.Deferred(transcript, result.intent)
+            is ParseResult.Deferred ->
+                if (result.intent == DeferredIntent.LINK_TRANSACTION && bank != null) linkSpoken(transcript, provider, source)
+                else VoiceUiState.Deferred(transcript, result.intent)
             ParseResult.Unknown -> VoiceUiState.NotUnderstood(transcript)
         }
+    }
+
+    private suspend fun safeParse(text: String): ParseResult = try {
+        parser.parse(text, ParseContext(nowUtcMillis = clock()))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        ParseResult.Unknown
+    }
+
+    /**
+     * UF-03: the screen was opened for one transaction. The amount comes from the bank; a
+     * sentence without an amount ("Tiền ăn trưa") is fine (BR-02).
+     */
+    private suspend fun parseForBank(transcript: String, provider: String, source: EntrySource) {
+        val attachment = attachmentFor(bankTxId!!)
+        if (attachment == null) {
+            _state.value = VoiceUiState.NotUnderstood(transcript)
+            return
+        }
+        val result = safeParse(BankVoice.stripLinkWords(transcript))
+        val spoken = (result as? ParseResult.Draft)?.items?.map(EditableItem::from).orEmpty()
+        val rows = BankVoice.rows(transcript, spoken, attachment.amountDong, attachment.direction)
+        _state.value = VoiceUiState.Preview(
+            origin = DraftOrigin(newKey(), transcript, provider, source, attachment.atUtc),
+            items = rows,
+            bank = attachment.copy(spokenDong = BankVoice.conflict(spoken, attachment.amountDong)),
+        )
+    }
+
+    /** "85 nghìn vừa chuyển khoản là ăn trưa": find the payment, never invent one (BNK-06). */
+    private suspend fun linkSpoken(transcript: String, provider: String, source: EntrySource): VoiceUiState {
+        val draft = safeParse(BankVoice.stripLinkWords(transcript)) as? ParseResult.Draft
+            ?: return VoiceUiState.Deferred(transcript, DeferredIntent.LINK_TRANSACTION)
+        val items = draft.items.map(EditableItem::from)
+        val plain = VoiceUiState.Preview(DraftOrigin(newKey(), transcript, provider, source, draft.occurredAtUtc), items)
+        val candidates = try {
+            bank?.candidates().orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return when (val match = BankMatcher.match(DraftTotals.total(items), clock(), candidates)) {
+            MatchResult.None -> VoiceUiState.BankNoMatch(plain)
+            is MatchResult.One -> attach(plain, match.candidate) ?: VoiceUiState.BankNoMatch(plain)
+            is MatchResult.Choose -> VoiceUiState.BankChoose(plain, match.candidates)
+        }
+    }
+
+    private suspend fun attach(preview: VoiceUiState.Preview, candidate: BankCandidate): VoiceUiState.Preview? {
+        val attachment = attachmentFor(candidate.id) ?: return null
+        val spoken = preview.items
+        val rows = BankVoice.rows(preview.origin.transcript, spoken, attachment.amountDong, attachment.direction)
+        return preview.copy(
+            origin = preview.origin.copy(occurredAtUtc = attachment.atUtc),
+            items = rows,
+            bank = attachment.copy(spokenDong = BankVoice.conflict(spoken, attachment.amountDong)),
+        )
+    }
+
+    /** The user picked one of several payments, or null for "none of these". */
+    fun onBankChoice(transactionId: String?) {
+        val choose = _state.value as? VoiceUiState.BankChoose ?: return
+        val candidate = choose.candidates.firstOrNull { it.id == transactionId }
+        if (candidate == null) {
+            _state.value = choose.preview
+            return
+        }
+        work = viewModelScope.launch { _state.value = attach(choose.preview, candidate) ?: choose.preview }
+    }
+
+    /** "Lưu như khoản thường" after no payment matched. */
+    fun onSaveWithoutBank() {
+        val noMatch = _state.value as? VoiceUiState.BankNoMatch ?: return
+        _state.value = noMatch.preview
+    }
+
+    fun onAcceptRemainder(accept: Boolean) = updatePreview { it.copy(acceptRemainder = accept) }
+
+    /** Drops the suggested link; the rows stay as a normal entry. Not offered from the inbox. */
+    fun onUnlinkBank() = updatePreview { p ->
+        if (bankTxId != null) p else p.copy(bank = null, acceptRemainder = false, bankRefused = null)
     }
 
     /**
@@ -301,7 +452,7 @@ class VoiceViewModel(
 
     fun onItemChange(index: Int, item: EditableItem) = updatePreview { preview ->
         if (index !in preview.items.indices) preview
-        else preview.copy(items = preview.items.toMutableList().also { it[index] = item }, saveFailed = false)
+        else preview.copy(items = preview.items.toMutableList().also { it[index] = item }, saveFailed = false, bankRefused = null)
     }
 
     /** Adds an empty row, e.g. for something the sentence forgot (VOI-05). */
@@ -326,9 +477,14 @@ class VoiceViewModel(
                 ConfirmedItem(it.description.trim(), it.amount!!, it.categoryId, it.type, it.paymentMethod)
             }
             try {
+                val link = preview.bank?.let { BankLink(it.transactionId, allowUnallocated = preview.acceptRemainder) }
                 val outcome = repository.save(
-                    SaveRequest(origin.idempotencyKey, origin.transcript, origin.recognizerProvider, origin.source, origin.occurredAtUtc, items),
+                    SaveRequest(origin.idempotencyKey, origin.transcript, origin.recognizerProvider, origin.source, origin.occurredAtUtc, items, link),
                 )
+                if (outcome is SaveOutcome.BankRefused) {
+                    _state.value = preview.copy(saving = false, bankRefused = outcome.reason)
+                    return@launch
+                }
                 _state.value = VoiceUiState.Saved(
                     count = items.size,
                     totalDong = items.sumOf { it.amount.dong },
@@ -381,7 +537,8 @@ class VoiceViewModel(
     private fun isRestartable(state: VoiceUiState) = state is VoiceUiState.Clarify || state is VoiceUiState.Deferred ||
         state is VoiceUiState.NotUnderstood || state is VoiceUiState.AsrFailed || state is VoiceUiState.Saved ||
         state is VoiceUiState.PermissionDenied || state is VoiceUiState.Undone ||
-        state is VoiceUiState.SavingClarify || state is VoiceUiState.SavingOpen || state is VoiceUiState.SavingSaved
+        state is VoiceUiState.SavingClarify || state is VoiceUiState.SavingOpen || state is VoiceUiState.SavingSaved ||
+        state is VoiceUiState.BankChoose || state is VoiceUiState.BankNoMatch
 
     private fun updatePreview(transform: (VoiceUiState.Preview) -> VoiceUiState.Preview) {
         _state.update { current -> if (current is VoiceUiState.Preview && !current.saving) transform(current) else current }
@@ -392,7 +549,17 @@ class VoiceViewModel(
 
         fun factory(app: VocaMoneyApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                VoiceViewModel(app.parser, app.ledgerRepository, app.speechInput, app.speechSimulator, saving = app.savingRepository)
+                VoiceViewModel(app.parser, app.ledgerRepository, app.speechInput, app.speechSimulator, saving = app.savingRepository, bank = app.bankRepository)
+            }
+        }
+
+        /** Opened from the bank inbox for one transaction (L8). */
+        fun bankFactory(app: VocaMoneyApp, transactionId: String): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                VoiceViewModel(
+                    app.parser, app.ledgerRepository, app.speechInput, app.speechSimulator,
+                    bank = app.bankRepository, bankTxId = transactionId,
+                )
             }
         }
     }
