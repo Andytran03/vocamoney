@@ -1,9 +1,6 @@
 package com.vocamoney.feature.voice
 
-/**
- * Release builds have no speech input until the real recognizer ships (L3). The mic stays
- * disabled and the typed sentence works (VOI-07).
- */
+/** Release builds have no speech simulator: only the real recognizer and the typed sentence. */
 object SpeechInputFactory {
-    fun create(): SpeechInput? = null
+    fun debugSimulator(): SpeechInput? = null
 }

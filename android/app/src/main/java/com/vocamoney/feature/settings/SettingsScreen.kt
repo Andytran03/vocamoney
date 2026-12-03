@@ -8,7 +8,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import com.vocamoney.R
 import com.vocamoney.core.designsystem.DuoGlyph
@@ -28,6 +32,8 @@ import com.vocamoney.core.designsystem.glass
  */
 @Composable
 fun SettingsScreen(categoryCount: Int) {
+    val context = LocalContext.current
+    val micGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     SectionScreen(title = stringResource(R.string.settings_title)) {
         SectionLabel(stringResource(R.string.settings_group_permissions))
         Column(Modifier.fillMaxWidth().glass().padding(vertical = Spacing.xs)) {
@@ -35,7 +41,13 @@ fun SettingsScreen(categoryCount: Int) {
                 glyph = DuoGlyph.MIC,
                 title = stringResource(R.string.settings_mic),
                 subtitle = stringResource(R.string.settings_mic_note),
-                trailing = { StatusPill(stringResource(R.string.settings_not_requested), PillTone.Neutral) },
+                trailing = {
+                    if (micGranted) {
+                        StatusPill(stringResource(R.string.settings_granted), PillTone.Success)
+                    } else {
+                        StatusPill(stringResource(R.string.settings_not_requested), PillTone.Neutral)
+                    }
+                },
             )
         }
 

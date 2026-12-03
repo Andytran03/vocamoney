@@ -1,6 +1,9 @@
 package com.vocamoney.feature.voice
 
-/** Debug builds simulate speech so the whole flow can be tried before the real recognizer (L3). */
+/**
+ * Debug builds add a simulator next to the real microphone, so the flow can be tried on an
+ * emulator without a Vietnamese recognizer. Release builds return null here.
+ */
 object SpeechInputFactory {
-    fun create(): SpeechInput? = SimulatedSpeechInput()
+    fun debugSimulator(): SpeechInput? = SimulatedSpeechInput()
 }

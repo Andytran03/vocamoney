@@ -2,8 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- No permissions in L0. RECORD_AUDIO arrives with the real ASR slice (L3),
-         requested just in time. Bank notification access is optional (L9). -->
+    <!-- Microphone for the real recognizer (L3), requested only when the user taps the mic.
+         Bank notification access is optional (L9). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ package visibility: lets the app find the system speech service. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <!-- Financial data must not leave the device through unencrypted backups (PRD §12). -->
     <application

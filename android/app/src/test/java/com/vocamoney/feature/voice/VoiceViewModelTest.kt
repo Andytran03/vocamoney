@@ -160,6 +160,44 @@ class VoiceViewModelTest {
         assertEquals("TRANSPORT_FUEL", preview.items.single().categoryId)
     }
 
+    @Test fun deniedPermissionKeepsTypingAvailable() {
+        val vm = viewModel(fakeSpeech(SpeechResult.Transcript("Mua cà phê 35k")))
+        vm.onPermissionDenied()
+        assertEquals(VoiceUiState.PermissionDenied, vm.state.value)
+        vm.onTypedSubmit("Mua cà phê 35k")
+        await { vm.state.first { it is VoiceUiState.Preview } }
+    }
+
+    @Test fun recognizerErrorsAreShownNotSaved() {
+        val vm = viewModel(fakeSpeech(SpeechResult.Failed(SpeechErrorCode.NO_SPEECH)))
+        vm.onMicTap()
+        val failed = await { vm.state.first { it is VoiceUiState.AsrFailed } } as VoiceUiState.AsrFailed
+        assertEquals(SpeechErrorCode.NO_SPEECH, failed.code)
+
+        val denied = viewModel(fakeSpeech(SpeechResult.Failed(SpeechErrorCode.PERMISSION)))
+        denied.onMicTap()
+        await { denied.state.first { it == VoiceUiState.PermissionDenied } }
+        assertTrue(await { repository.observeHistory().first() }.isEmpty())
+    }
+
+    @Test fun simulatorIsSeparateFromTheRealMic() {
+        val real = fakeSpeech(SpeechResult.Transcript("Mua cà phê 35k"), simulated = false)
+        val sim = fakeSpeech(SpeechResult.Transcript("Nhận lương 15 triệu"), simulated = true)
+        val vm = VoiceViewModel(RuleBasedIntentParser(), repository, real, sim, clock = { NOW })
+        assertTrue(vm.simulatorAvailable)
+        assertFalse(vm.micSimulated)
+        vm.onSimulateTap()
+        val preview = await { vm.state.first { it is VoiceUiState.Preview } } as VoiceUiState.Preview
+        assertEquals("fake-true", preview.origin.recognizerProvider)
+        assertEquals(15_000_000L, preview.total)
+    }
+
+    private fun fakeSpeech(result: SpeechResult, simulated: Boolean = false) = object : SpeechInput {
+        override val providerName = "fake-$simulated"
+        override val isSimulated = simulated
+        override suspend fun listen(): SpeechResult = result
+    }
+
     @Test fun withoutSpeechInputTheMicDoesNothing() {
         val vm = viewModel(speech = null)
         assertFalse(vm.micAvailable)

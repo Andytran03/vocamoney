@@ -1,5 +1,12 @@
 package com.vocamoney.feature.voice
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -41,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vocamoney.R
 import com.vocamoney.core.designsystem.DuoGlyph
@@ -76,11 +85,26 @@ private val DisplayZone: ZoneId = ZoneId.of(ParseContext.DEFAULT_ZONE)
 @Composable
 fun VoiceRoute(viewModel: VoiceViewModel, onOpenHistory: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // The microphone permission is asked only when the user taps the mic (VOI-01, BR-01).
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.onMicTap() else viewModel.onPermissionDenied()
+    }
+    val onMicTap = {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) viewModel.onMicTap() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    val openAppSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
     VoiceScreen(
         state = state,
         micAvailable = viewModel.micAvailable,
         micSimulated = viewModel.micSimulated,
-        onMicTap = viewModel::onMicTap,
+        onMicTap = onMicTap,
         onTypedSubmit = viewModel::onTypedSubmit,
         onItemChange = viewModel::onItemChange,
         onItemRemove = viewModel::onItemRemove,
@@ -89,11 +113,14 @@ fun VoiceRoute(viewModel: VoiceViewModel, onOpenHistory: () -> Unit) {
         onCancel = viewModel::onCancel,
         onRecordAnother = viewModel::onRecordAnother,
         onOpenHistory = onOpenHistory,
+        simulatorAvailable = viewModel.simulatorAvailable,
+        onSimulateTap = viewModel::onSimulateTap,
+        onOpenSettings = openAppSettings,
     )
 }
 
 /**
- * S05–S07: capture a sentence (simulated speech in debug builds, or typed), review the editable
+ * S05–S07: capture a sentence (real speech, typed, or simulated in debug builds), review the editable
  * draft, then save it. Nothing reaches the ledger before the user taps "Lưu".
  */
 @Composable
@@ -110,6 +137,9 @@ fun VoiceScreen(
     onCancel: () -> Unit,
     onRecordAnother: () -> Unit,
     onOpenHistory: () -> Unit,
+    simulatorAvailable: Boolean = false,
+    onSimulateTap: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -123,7 +153,10 @@ fun VoiceScreen(
         when (state) {
             is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onAddItem, onSave, onCancel)
             is VoiceUiState.Saved -> SavedContent(state, onRecordAnother, onOpenHistory)
-            else -> CaptureContent(state, micAvailable, micSimulated, onMicTap, onTypedSubmit)
+            else -> CaptureContent(
+                state, micAvailable, micSimulated, onMicTap, onTypedSubmit,
+                simulatorAvailable, onSimulateTap, onCancel, onOpenSettings,
+            )
         }
     }
 }
@@ -135,6 +168,10 @@ private fun CaptureContent(
     micSimulated: Boolean,
     onMicTap: () -> Unit,
     onTypedSubmit: (String) -> Unit,
+    simulatorAvailable: Boolean,
+    onSimulateTap: () -> Unit,
+    onCancel: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     var typed by rememberSaveable { mutableStateOf("") }
     // A sentence that needs an amount comes back into the field so the user only adds the number.
@@ -166,6 +203,11 @@ private fun CaptureContent(
     if (micSimulated) {
         StatusPill(stringResource(R.string.voice_simulated_pill), PillTone.Pending)
     }
+    if (state is VoiceUiState.Listening) {
+        TextButton(onClick = onCancel) {
+            Text(stringResource(R.string.voice_stop), style = MaterialTheme.typography.labelLarge, color = VocaColors.TextSecondary)
+        }
+    }
     Text(
         text = when (state) {
             is VoiceUiState.Listening -> stringResource(R.string.voice_listening)
@@ -187,7 +229,14 @@ private fun CaptureContent(
         textAlign = TextAlign.Center,
     )
 
-    StateMessage(state)
+    StateMessage(state, onOpenSettings)
+
+    if (simulatorAvailable && !busy) {
+        // Debug builds only: lets the flow run on an emulator without a Vietnamese recognizer.
+        TextButton(onClick = onSimulateTap) {
+            Text(stringResource(R.string.voice_simulate_button), style = MaterialTheme.typography.labelLarge, color = VocaColors.Pending)
+        }
+    }
 
     OutlinedTextField(
         value = typed,
@@ -227,7 +276,7 @@ private fun CaptureContent(
 
 /** The answer to the last sentence when it could not become a draft. */
 @Composable
-private fun StateMessage(state: VoiceUiState) {
+private fun StateMessage(state: VoiceUiState, onOpenSettings: () -> Unit) {
     val (transcript, message) = when (state) {
         is VoiceUiState.Clarify -> state.transcript to when (state.reason) {
             ClarificationReason.AMOUNT_MISSING ->
@@ -245,7 +294,13 @@ private fun StateMessage(state: VoiceUiState) {
             DeferredIntent.EDIT_TRANSACTION -> stringResource(R.string.voice_deferred_edit)
         }
         is VoiceUiState.NotUnderstood -> state.transcript to stringResource(R.string.voice_not_understood)
-        is VoiceUiState.AsrFailed -> null to stringResource(R.string.voice_asr_failed)
+        is VoiceUiState.AsrFailed -> null to when (state.code) {
+            SpeechErrorCode.NO_SPEECH -> stringResource(R.string.voice_asr_no_speech)
+            SpeechErrorCode.UNAVAILABLE -> stringResource(R.string.voice_asr_unavailable)
+            SpeechErrorCode.BUSY -> stringResource(R.string.voice_asr_busy)
+            else -> stringResource(R.string.voice_asr_failed)
+        }
+        VoiceUiState.PermissionDenied -> null to stringResource(R.string.voice_permission_denied)
         else -> return
     }
     GlassCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -253,6 +308,11 @@ private fun StateMessage(state: VoiceUiState) {
             Text(stringResource(R.string.voice_heard, transcript), style = MaterialTheme.typography.titleMedium)
         }
         Text(message, style = MaterialTheme.typography.bodyLarge, color = VocaColors.Pending)
+        if (state is VoiceUiState.PermissionDenied) {
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.voice_open_settings), style = MaterialTheme.typography.labelLarge, color = VocaColors.BrandGreen)
+            }
+        }
     }
 }
 

@@ -66,6 +66,9 @@ sealed interface VoiceUiState {
 
     data class AsrFailed(val code: String) : VoiceUiState
 
+    /** PERMISSION_DENIED: the typed sentence still works (VOI-07). */
+    data object PermissionDenied : VoiceUiState
+
     data class Saved(val count: Int, val totalDong: Long, val type: EntryType, val alreadySaved: Boolean) : VoiceUiState
 }
 
@@ -73,6 +76,7 @@ class VoiceViewModel(
     private val parser: IntentParser,
     private val repository: LedgerRepository,
     private val speechInput: SpeechInput?,
+    private val simulator: SpeechInput? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newKey: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
@@ -85,14 +89,32 @@ class VoiceViewModel(
 
     private var work: Job? = null
 
+    /** Debug builds only: a button that speaks a sample sentence. */
+    val simulatorAvailable: Boolean get() = simulator != null
+
+    /** Call only once the microphone permission is granted; the screen asks for it just in time. */
     fun onMicTap() {
-        val input = speechInput ?: return
+        listenWith(speechInput ?: return)
+    }
+
+    fun onSimulateTap() {
+        listenWith(simulator ?: return)
+    }
+
+    /** The user said no to the microphone. Nothing is retried automatically (BR-01). */
+    fun onPermissionDenied() {
+        work?.cancel()
+        _state.value = VoiceUiState.PermissionDenied
+    }
+
+    private fun listenWith(input: SpeechInput) {
         if (_state.value !is VoiceUiState.Idle && !isRestartable(_state.value)) return
         _state.value = VoiceUiState.Listening(simulated = input.isSimulated)
         work = viewModelScope.launch {
             when (val heard = input.listen()) {
                 is SpeechResult.Transcript -> parse(heard.text, input.providerName, EntrySource.VOICE)
-                is SpeechResult.Failed -> _state.value = VoiceUiState.AsrFailed(heard.code)
+                is SpeechResult.Failed -> _state.value =
+                    if (heard.code == SpeechErrorCode.PERMISSION) VoiceUiState.PermissionDenied else VoiceUiState.AsrFailed(heard.code)
             }
         }
     }
@@ -186,7 +208,8 @@ class VoiceViewModel(
     }
 
     private fun isRestartable(state: VoiceUiState) = state is VoiceUiState.Clarify || state is VoiceUiState.Deferred ||
-        state is VoiceUiState.NotUnderstood || state is VoiceUiState.AsrFailed || state is VoiceUiState.Saved
+        state is VoiceUiState.NotUnderstood || state is VoiceUiState.AsrFailed || state is VoiceUiState.Saved ||
+        state is VoiceUiState.PermissionDenied
 
     private fun updatePreview(transform: (VoiceUiState.Preview) -> VoiceUiState.Preview) {
         _state.update { current -> if (current is VoiceUiState.Preview && !current.saving) transform(current) else current }
@@ -196,7 +219,7 @@ class VoiceViewModel(
         const val TYPED_PROVIDER = "typed"
 
         fun factory(app: VocaMoneyApp): ViewModelProvider.Factory = viewModelFactory {
-            initializer { VoiceViewModel(app.parser, app.ledgerRepository, app.speechInput) }
+            initializer { VoiceViewModel(app.parser, app.ledgerRepository, app.speechInput, app.speechSimulator) }
         }
     }
 }

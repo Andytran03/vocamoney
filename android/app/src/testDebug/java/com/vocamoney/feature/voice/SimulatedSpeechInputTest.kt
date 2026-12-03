@@ -15,6 +15,6 @@ class SimulatedSpeechInputTest {
     }
 
     @Test fun debugFactoryGivesTheSimulation() {
-        assertTrue(SpeechInputFactory.create() is SimulatedSpeechInput)
+        assertTrue(SpeechInputFactory.debugSimulator() is SimulatedSpeechInput)
     }
 }

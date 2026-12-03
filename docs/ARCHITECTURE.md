@@ -44,7 +44,7 @@ Mic (giả lập, chỉ debug) hoặc ô gõ câu
 | `RuleBasedIntentParser` | `domain/parser` | Chia nhiều khoản theo số tiền, nhận "tiền mặt"/"chuyển khoản", "sáng nay"/"hôm qua". Câu sửa khoản (L4) và ghép ngân hàng (L8) trả về `Deferred`, không ghi gì |
 | `EditableItem`, `DraftTotals` | `domain/ledger` | Kiểm tra từng ô trên màn xem trước; tổng chỉ hiện khi mọi ô hợp lệ |
 | `LedgerRepository` | `app/data/ledger` | Ghi `voice_sessions` + `ledger_entries` trong một transaction. Khóa idempotency tạo khi có bản nháp, nên bấm Lưu hai lần chỉ ghi một lần (LED-01, LED-02) |
-| `SpeechInput` | `app/feature/voice` | Bản debug: `SimulatedSpeechInput` (source set `debug/`, bản release không chứa). Bản release: `null`, mic khóa, dùng ô gõ câu. Nhận giọng nói thật ở L3 |
+| `SpeechInput` | `app/feature/voice` | `AndroidSpeechInput` (L3): SpeechRecognizer của Android, tiếng Việt `vi-VN`, chỉ trả về chữ, không lưu âm thanh. Quyền micro chỉ xin khi người dùng nhấn mic; từ chối thì vẫn gõ được và có nút mở cài đặt. Bản debug có thêm nút "Giả lập một câu mẫu" (`SimulatedSpeechInput`, source set `debug/`), bản release không chứa |
 
 Nguồn của mỗi khoản được lưu lại: `source = VOICE` khi nói (kể cả giả lập), `MANUAL` khi gõ; `recognizer_provider` là `simulated-debug` hoặc `typed`.
 
@@ -64,9 +64,9 @@ Quy ước:
 
 Các bảng `bank_transactions`, `bank_entry_allocations`, `processed_notifications` (L7, L8), `audit_events` (L4), `user_rules` (P1) chưa có.
 
-## Riêng tư và bảo mật trong L0
+## Riêng tư và bảo mật
 
-- Chưa xin quyền nào. `RECORD_AUDIO` đến ở L3 và chỉ xin đúng lúc.
+- Quyền duy nhất là `RECORD_AUDIO` (từ L3), chỉ xin lúc người dùng nhấn mic. Cài đặt hiện trạng thái thật của quyền.
 - Tắt sao lưu: `allowBackup=false` và `data_extraction_rules.xml` loại trừ mọi miền dữ liệu, để dữ liệu tài chính không rời máy qua bản sao lưu không mã hóa (§12).
 
 ## Dữ liệu mẫu

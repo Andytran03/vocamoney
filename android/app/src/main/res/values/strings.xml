@@ -14,6 +14,13 @@
     <string name="voice_mic_unavailable">Nhận giọng nói thật có ở bản tiếp theo. Bạn có thể gõ câu bên dưới.</string>
     <string name="voice_simulated_pill">Giọng nói giả lập · chỉ bản debug</string>
     <string name="voice_simulated_hint">Nhấn mic để giả lập một câu mẫu. Bản phát hành không có chế độ này.</string>
+    <string name="voice_simulate_button">Giả lập một câu mẫu (chỉ bản debug)</string>
+    <string name="voice_stop">Dừng nghe</string>
+    <string name="voice_permission_denied">Bạn chưa cho phép dùng micro. Bạn vẫn có thể gõ câu bên dưới, hoặc bật micro trong cài đặt.</string>
+    <string name="voice_open_settings">Mở cài đặt ứng dụng</string>
+    <string name="voice_asr_no_speech">Mình không nghe rõ. Thử nói lại gần micro hơn, hoặc gõ câu.</string>
+    <string name="voice_asr_unavailable">Máy này chưa nhận được giọng nói tiếng Việt lúc này (có thể cần mạng hoặc gói ngôn ngữ). Bạn có thể gõ câu.</string>
+    <string name="voice_asr_busy">Bộ nhận giọng nói đang bận. Thử lại sau vài giây.</string>
     <string name="voice_listening">Đang nghe…</string>
     <string name="voice_processing">Đang hiểu câu của bạn…</string>
     <string name="voice_typed_label">Hoặc gõ câu, ví dụ “Mua cà phê 35k”</string>
@@ -96,7 +103,8 @@
     <string name="settings_group_data">Dữ liệu</string>
     <string name="settings_mic">Micro</string>
     <string name="settings_mic_note">Chỉ dùng khi bạn nhấn nút</string>
-    <string name="settings_not_requested">Chưa xin</string>
+    <string name="settings_not_requested">Chưa cho phép</string>
+    <string name="settings_granted">Đã cho phép</string>
     <string name="settings_raw_audio">Âm thanh gốc</string>
     <string name="settings_raw_audio_note">Không bao giờ được lưu</string>
     <string name="settings_local_data">Dữ liệu trên máy</string>
