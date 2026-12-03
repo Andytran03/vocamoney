@@ -15,6 +15,9 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE status = 'CONFIRMED' ORDER BY occurred_at_utc DESC")
     fun observeConfirmed(): Flow<List<LedgerEntryEntity>>
 
+    @Query("SELECT * FROM ledger_entries WHERE voice_session_id = :sessionId ORDER BY created_at_utc, id")
+    suspend fun getBySession(sessionId: String): List<LedgerEntryEntity>
+
     @Query("SELECT * FROM ledger_entries WHERE id = :id")
     suspend fun getById(id: String): LedgerEntryEntity?
 }

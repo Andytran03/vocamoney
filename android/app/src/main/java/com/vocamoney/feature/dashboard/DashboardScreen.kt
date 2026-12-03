@@ -39,13 +39,14 @@ import com.vocamoney.core.designsystem.Spacing
 import com.vocamoney.core.designsystem.StatusPill
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.core.designsystem.VocaType
+import com.vocamoney.core.designsystem.formatVnd
 
 /**
- * S04/S11 in the Figma style. Totals of confirmed entries arrive in slice L5; until then the
- * hero shows 0đ, which is true because L0 cannot create entries, and says so.
+ * S04/S11 in the Figma style. The hero shows this month's confirmed spending (income and
+ * transfers excluded, LED-05). Breakdowns by day and category arrive in slice L5.
  */
 @Composable
-fun DashboardScreen(onStartVoice: () -> Unit) {
+fun DashboardScreen(spentThisMonthDong: Long, expenseCountThisMonth: Int, onStartVoice: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -72,8 +73,12 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
             }
             Spacer(Modifier.height(Spacing.s))
             Text(stringResource(R.string.dashboard_spent_label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.82f))
-            Text(stringResource(R.string.dashboard_zero_amount), style = VocaType.AmountXl)
-            StatusPill(stringResource(R.string.dashboard_empty), PillTone.Neutral)
+            Text(formatVnd(spentThisMonthDong), style = VocaType.AmountXl)
+            if (expenseCountThisMonth == 0) {
+                StatusPill(stringResource(R.string.dashboard_empty), PillTone.Neutral)
+            } else {
+                StatusPill(stringResource(R.string.dashboard_count_this_month, expenseCountThisMonth), PillTone.Success)
+            }
             Spacer(Modifier.height(Spacing.s))
             SayCard(onStartVoice)
         }

@@ -32,6 +32,21 @@ jobs:
       - name: Unit tests (domain + app with Robolectric)
         run: ./gradlew --no-daemon :domain:test :app:testDebugUnitTest
 
+      - name: TEMP print Room schema
+        if: always()
+        run: |
+          f=app/schemas/com.vocamoney.data.local.VocaMoneyDatabase/1.json
+          if [ -f "$f" ]; then gzip -9c "$f" | base64 -w0 | fold -w 3500 | nl -ba -w1 -s' ' | while read -r n chunk; do echo "::notice title=schema-$n::$chunk"; done; fi
+
+      - name: Room schema is committed
+        # Every schema version must be in git so later migrations can be tested against it.
+        run: |
+          if [ -n "$(git status --porcelain -- app/schemas)" ]; then
+            git status --porcelain -- app/schemas
+            echo "::error::Room schema JSON is missing or changed. Commit android/app/schemas/."
+            exit 1
+          fi
+
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
 

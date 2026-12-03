@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -38,6 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vocamoney.R
+import com.vocamoney.VocaMoneyApp
 import com.vocamoney.core.designsystem.DuoGlyph
 import com.vocamoney.core.designsystem.DuoIcon
 import com.vocamoney.core.designsystem.GlowBackground
@@ -45,7 +49,11 @@ import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
 import com.vocamoney.feature.history.HistoryScreen
 import com.vocamoney.feature.settings.SettingsScreen
-import com.vocamoney.feature.voice.VoiceScreen
+import com.vocamoney.domain.ledger.HistoryGrouping
+import com.vocamoney.domain.parser.ParseContext
+import com.vocamoney.feature.voice.VoiceRoute
+import com.vocamoney.feature.voice.VoiceViewModel
+import java.time.ZoneId
 
 /** Bottom navigation tabs, in the order given by PRD §5 and the Figma BottomNav. */
 enum class TopLevelDestination(
@@ -68,11 +76,18 @@ private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
 }
 
 @Composable
-fun VocaMoneyNavHost(categoryCount: Int) {
+fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
     val navController = rememberNavController()
+    // Confirmed entries feed both the history list and the month total. Null until the first read.
+    val historyFlow = remember { app.ledgerRepository.observeHistory() }
+    val history by historyFlow.collectAsStateWithLifecycle(initialValue = null)
+    val monthExpenses = remember(history) {
+        HistoryGrouping.expensesInMonth(history.orEmpty(), System.currentTimeMillis(), ZoneId.of(ParseContext.DEFAULT_ZONE))
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val openVoice = { navController.navigateToTab(TopLevelDestination.VOICE) }
+    val openHistory = { navController.navigateToTab(TopLevelDestination.HISTORY) }
 
     GlowBackground {
         Scaffold(
@@ -92,9 +107,18 @@ fun VocaMoneyNavHost(categoryCount: Int) {
                 startDestination = TopLevelDestination.VOICE.route,
                 modifier = Modifier.padding(innerPadding),
             ) {
-                composable(TopLevelDestination.DASHBOARD.route) { DashboardScreen(onStartVoice = openVoice) }
-                composable(TopLevelDestination.HISTORY.route) { HistoryScreen(onStartVoice = openVoice) }
-                composable(TopLevelDestination.VOICE.route) { VoiceScreen() }
+                composable(TopLevelDestination.DASHBOARD.route) {
+                    DashboardScreen(
+                        spentThisMonthDong = monthExpenses.sumOf { it.amountDong },
+                        expenseCountThisMonth = monthExpenses.size,
+                        onStartVoice = openVoice,
+                    )
+                }
+                composable(TopLevelDestination.HISTORY.route) { HistoryScreen(lines = history, onStartVoice = openVoice) }
+                composable(TopLevelDestination.VOICE.route) {
+                    val voiceViewModel: VoiceViewModel = viewModel(factory = VoiceViewModel.factory(app))
+                    VoiceRoute(viewModel = voiceViewModel, onOpenHistory = openHistory)
+                }
                 composable(TopLevelDestination.SETTINGS.route) { SettingsScreen(categoryCount = categoryCount) }
             }
         }

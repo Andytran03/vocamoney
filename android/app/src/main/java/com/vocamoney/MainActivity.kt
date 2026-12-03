@@ -20,12 +20,13 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        val database = (application as VocaMoneyApp).database
+        val app = application as VocaMoneyApp
+        val database = app.database
         setContent {
             VocaMoneyTheme {
                 val categoriesFlow = remember { database.categoryDao().observeAll() }
                 val categories by categoriesFlow.collectAsState(initial = emptyList())
-                VocaMoneyNavHost(categoryCount = categories.size)
+                VocaMoneyNavHost(app = app, categoryCount = categories.size)
             }
         }
     }
