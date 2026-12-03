@@ -30,7 +30,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests (domain + app with Robolectric)
-        run: ./gradlew --no-daemon :domain:test :app:testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :domain:test :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle-test.log"
+
+      - name: Summarise failures as annotations
+        # Compile errors and failed tests show up on the PR's checks page without opening the log.
+        if: failure()
+        run: |
+          grep -E '^e: |FAILED|What went wrong' "$RUNNER_TEMP/gradle-test.log" | head -30 | while IFS= read -r line; do echo "::error title=gradle::${line}"; done || true
+          python3 - <<'PY' || true
+          import glob, re, xml.etree.ElementTree as ET
+          n = 0
+          for f in glob.glob('**/build/test-results/**/*.xml', recursive=True):
+              for case in ET.parse(f).getroot().iter('testcase'):
+                  for fail in list(case.findall('failure')) + list(case.findall('error')):
+                      if n < 20:
+                          msg = (fail.get('message') or fail.text or '')[:600].replace('\n', ' ').replace('%', '%25').replace('\r', ' ')
+                          print(f"::error title={case.get('classname')}.{case.get('name')}::{msg}")
+                      n += 1
+          PY
 
       - name: Room schema is committed
         # Every schema version must be in git so later migrations can be tested against it.
