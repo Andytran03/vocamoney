@@ -15,4 +15,28 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)
+/** v2 → v3 (slice S1): saving goals and their append-only entries. No existing table changes. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `saving_goals` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `target_vnd` INTEGER NOT NULL, " +
+                "`deadline_local` TEXT, `priority` TEXT NOT NULL, `icon_key` TEXT NOT NULL, `lifecycle` TEXT NOT NULL, " +
+                "`created_at_utc` INTEGER NOT NULL, `updated_at_utc` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `saving_entries` (`id` TEXT NOT NULL, `goal_id` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                "`amount_vnd` INTEGER NOT NULL, `effective_local` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `note` TEXT, " +
+                "`source` TEXT NOT NULL, `voice_session_id` TEXT, `operation_key` TEXT NOT NULL, `reversal_of` TEXT, " +
+                "`created_at_utc` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`goal_id`) REFERENCES `saving_goals`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`voice_session_id`) REFERENCES `voice_sessions`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                "FOREIGN KEY(`reversal_of`) REFERENCES `saving_entries`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_entries_goal_id_effective_local` ON `saving_entries` (`goal_id`, `effective_local`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_entries_voice_session_id` ON `saving_entries` (`voice_session_id`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_saving_entries_operation_key` ON `saving_entries` (`operation_key`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_saving_entries_reversal_of` ON `saving_entries` (`reversal_of`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

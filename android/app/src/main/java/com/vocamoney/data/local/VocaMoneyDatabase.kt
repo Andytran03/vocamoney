@@ -10,20 +10,27 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.vocamoney.data.local.dao.AuditDao
 import com.vocamoney.data.local.dao.CategoryDao
 import com.vocamoney.data.local.dao.LedgerDao
+import com.vocamoney.data.local.dao.SavingDao
 import com.vocamoney.data.local.dao.VoiceSessionDao
 import com.vocamoney.data.local.entity.AuditEventEntity
 import com.vocamoney.data.local.entity.CategoryEntity
 import com.vocamoney.data.local.entity.LedgerEntryEntity
+import com.vocamoney.data.local.entity.SavingEntryEntity
+import com.vocamoney.data.local.entity.SavingGoalEntity
 import com.vocamoney.data.local.entity.VoiceSessionEntity
 import com.vocamoney.domain.model.CategorySeed
 
 /**
  * v1 (L0): ledger entries, voice sessions, categories. v2 (L4): audit events.
+ * v3 (S1): saving goals and saving entries.
  * Every version's schema JSON is committed under app/schemas and has a migration test.
  */
 @Database(
-    entities = [LedgerEntryEntity::class, VoiceSessionEntity::class, CategoryEntity::class, AuditEventEntity::class],
-    version = 2,
+    entities = [
+        LedgerEntryEntity::class, VoiceSessionEntity::class, CategoryEntity::class, AuditEventEntity::class,
+        SavingGoalEntity::class, SavingEntryEntity::class,
+    ],
+    version = 3,
     exportSchema = true,
 )
 abstract class VocaMoneyDatabase : RoomDatabase() {
@@ -31,6 +38,7 @@ abstract class VocaMoneyDatabase : RoomDatabase() {
     abstract fun ledgerDao(): LedgerDao
     abstract fun voiceSessionDao(): VoiceSessionDao
     abstract fun auditDao(): AuditDao
+    abstract fun savingDao(): SavingDao
 
     companion object {
         const val NAME = "vocamoney.db"

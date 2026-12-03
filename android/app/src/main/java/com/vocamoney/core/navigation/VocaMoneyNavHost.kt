@@ -41,6 +41,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vocamoney.R
@@ -50,6 +51,11 @@ import com.vocamoney.core.designsystem.DuoIcon
 import com.vocamoney.core.designsystem.GlowBackground
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
+import com.vocamoney.feature.grow.GoalDetailRoute
+import com.vocamoney.feature.grow.GoalDetailViewModel
+import com.vocamoney.feature.grow.GoalEditRoute
+import com.vocamoney.feature.grow.GoalEditViewModel
+import com.vocamoney.feature.grow.GrowScreen
 import com.vocamoney.feature.history.EntryDetailRoute
 import com.vocamoney.feature.history.EntryDetailViewModel
 import com.vocamoney.feature.history.HistoryScreen
@@ -82,6 +88,13 @@ private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
 }
 
 private const val ENTRY_ROUTE = "entry"
+
+// Tích lũy is nested under the Tổng quan tab, so its pill stays selected there (spec v2.1 §2, AND-03).
+private const val DASHBOARD_HOME = "dashboard/home"
+private const val GROW = "grow"
+private const val GROW_NEW = "grow/new"
+private const val GROW_GOAL = "grow/goal"
+private const val GOAL_ARG = "goalId"
 private const val ENTRY_ARG = "entryId"
 
 @Composable
@@ -99,6 +112,8 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
     val currentDestination = backStackEntry?.destination
     val openVoice = { navController.navigateToTab(TopLevelDestination.VOICE) }
     val openHistory = { navController.navigateToTab(TopLevelDestination.HISTORY) }
+    val goalsFlow = remember { app.savingRepository.observeGoals() }
+    val goals by goalsFlow.collectAsStateWithLifecycle(initialValue = null)
 
     GlowBackground {
         Scaffold(
@@ -118,8 +133,54 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
                 startDestination = TopLevelDestination.VOICE.route,
                 modifier = Modifier.padding(innerPadding),
             ) {
-                composable(TopLevelDestination.DASHBOARD.route) {
-                    DashboardScreen(stats = stats, onStartVoice = openVoice)
+                navigation(route = TopLevelDestination.DASHBOARD.route, startDestination = DASHBOARD_HOME) {
+                    composable(DASHBOARD_HOME) {
+                        DashboardScreen(
+                            stats = stats,
+                            onStartVoice = openVoice,
+                            goals = goals,
+                            today = app.savingRepository.today(),
+                            onOpenGrow = { navController.navigate(GROW) },
+                        )
+                    }
+                    composable(GROW) {
+                        GrowScreen(
+                            goals = goals,
+                            today = app.savingRepository.today(),
+                            onBack = { navController.popBackStack() },
+                            onCreate = { navController.navigate(GROW_NEW) },
+                            onOpenGoal = { id -> navController.navigate("$GROW_GOAL/$id") },
+                        )
+                    }
+                    composable(GROW_NEW) {
+                        val editViewModel: GoalEditViewModel = viewModel(factory = GoalEditViewModel.factory(app, null))
+                        GoalEditRoute(
+                            viewModel = editViewModel,
+                            // Replace the form with the new goal, so Back returns to the list.
+                            onDone = { id -> navController.navigate("$GROW_GOAL/$id") { popUpTo(GROW_NEW) { inclusive = true } } },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(
+                        route = "$GROW_GOAL/{$GOAL_ARG}",
+                        arguments = listOf(navArgument(GOAL_ARG) { type = NavType.StringType }),
+                    ) { entry ->
+                        val goalId = entry.arguments?.getString(GOAL_ARG).orEmpty()
+                        val detailViewModel: GoalDetailViewModel = viewModel(key = "goal-$goalId", factory = GoalDetailViewModel.factory(app, goalId))
+                        GoalDetailRoute(
+                            viewModel = detailViewModel,
+                            onEdit = { navController.navigate("$GROW_GOAL/$goalId/edit") },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(
+                        route = "$GROW_GOAL/{$GOAL_ARG}/edit",
+                        arguments = listOf(navArgument(GOAL_ARG) { type = NavType.StringType }),
+                    ) { entry ->
+                        val goalId = entry.arguments?.getString(GOAL_ARG).orEmpty()
+                        val editViewModel: GoalEditViewModel = viewModel(key = "edit-$goalId", factory = GoalEditViewModel.factory(app, goalId))
+                        GoalEditRoute(viewModel = editViewModel, onDone = { navController.popBackStack() }, onBack = { navController.popBackStack() })
+                    }
                 }
                 composable(TopLevelDestination.HISTORY.route) {
                     HistoryScreen(

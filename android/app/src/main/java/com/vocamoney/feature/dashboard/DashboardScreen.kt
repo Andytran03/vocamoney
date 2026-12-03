@@ -47,14 +47,27 @@ import com.vocamoney.core.designsystem.formatVnd
 import com.vocamoney.domain.ledger.CategoryShare
 import com.vocamoney.domain.ledger.DashboardStats
 import com.vocamoney.domain.ledger.DayTotal
+import com.vocamoney.data.saving.GoalSummary
+import com.vocamoney.data.saving.SavingRepository
+import com.vocamoney.domain.saving.GoalLifecycle
+import com.vocamoney.feature.grow.GoalProgressBar
+import com.vocamoney.feature.grow.goalGlyph
+import com.vocamoney.feature.grow.sortGoals
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
  * S04/S11 in the Figma style (slice L5). Only confirmed entries count; income is shown apart
  * and transfers between own accounts are not spending (LED-04, LED-05).
  */
 @Composable
-fun DashboardScreen(stats: DashboardStats, onStartVoice: () -> Unit) {
+fun DashboardScreen(
+    stats: DashboardStats,
+    onStartVoice: () -> Unit,
+    goals: List<GoalSummary>? = null,
+    today: LocalDate = LocalDate.now(),
+    onOpenGrow: () -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -105,6 +118,7 @@ fun DashboardScreen(stats: DashboardStats, onStartVoice: () -> Unit) {
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (goals != null) GrowCard(goals, today, onOpenGrow)
             BankInboxCard()
             CategoryCard(stats.byCategory)
             WeekCard(stats.lastSevenDays)
@@ -148,6 +162,40 @@ private fun SayCard(onStartVoice: () -> Unit) {
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
             DuoIcon(DuoGlyph.CHEV, contentDescription = null, color = Color(0xFF0B0F0D), accent = VocaColors.GreenDeep, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/**
+ * One compact Tích lũy card (spec v2.1 §2): the top open goal, or one call to action when there is
+ * none. Real data or a truthful empty state, never a made-up figure.
+ */
+@Composable
+private fun GrowCard(goals: List<GoalSummary>, today: LocalDate, onOpenGrow: () -> Unit) {
+    val top = sortGoals(goals.filter { it.goal.lifecycle != GoalLifecycle.ARCHIVED }).firstOrNull()
+    GlassCard(modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.dashboard_grow_open), onClick = onOpenGrow)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(top?.let { goalGlyph(it.goal.iconKey) } ?: DuoGlyph.WALLET)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.dashboard_grow_title), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.dashboard_grow_total, formatVnd(SavingRepository.totalEarmarked(goals))),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VocaColors.TextSecondary,
+                )
+            }
+            DuoIcon(DuoGlyph.CHEV, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+        if (top == null) {
+            Text(stringResource(R.string.dashboard_grow_empty), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+        } else {
+            val progress = SavingRepository.progress(top, today)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(top.goal.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${progress.percent}% · ${formatVnd(top.goal.targetDong)}", style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+            }
+            GoalProgressBar(progress)
         }
     }
 }

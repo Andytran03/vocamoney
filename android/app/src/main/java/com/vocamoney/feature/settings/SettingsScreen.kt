@@ -172,6 +172,11 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_transcript_retention),
                 subtitle = stringResource(R.string.settings_transcript_retention_note),
             )
+            ListRow(
+                glyph = DuoGlyph.WALLET,
+                title = stringResource(R.string.settings_no_backup),
+                subtitle = stringResource(R.string.settings_no_backup_note),
+            )
         }
 
         SectionLabel(stringResource(R.string.settings_group_data))

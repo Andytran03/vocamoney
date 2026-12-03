@@ -3,6 +3,8 @@ package com.vocamoney
 import android.app.Application
 import com.vocamoney.data.ledger.LedgerRepository
 import com.vocamoney.data.local.VocaMoneyDatabase
+import com.vocamoney.data.saving.SavingRepository
+import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.domain.parser.IntentParser
 import com.vocamoney.domain.parser.RuleBasedIntentParser
 import com.vocamoney.feature.voice.AndroidSpeechInput
@@ -14,6 +16,9 @@ class VocaMoneyApp : Application() {
     val database: VocaMoneyDatabase by lazy { VocaMoneyDatabase.build(this) }
     val ledgerRepository: LedgerRepository by lazy { LedgerRepository(database) }
     val parser: IntentParser by lazy { RuleBasedIntentParser() }
+
+    /** Tích lũy (S1). Local dates use the app's display zone. */
+    val savingRepository: SavingRepository by lazy { SavingRepository(database, java.time.ZoneId.of(ParseContext.DEFAULT_ZONE)) }
 
     /** The platform recognizer in Vietnamese (L3). */
     val speechInput: SpeechInput by lazy { AndroidSpeechInput(this) }
