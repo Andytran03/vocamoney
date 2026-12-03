@@ -89,6 +89,8 @@ class EntryDetailViewModel(
                     busy = false,
                     savedMessage = ok,
                     failed = !ok,
+                    // Normalise to what was stored ("40k" -> "40000") so the form reads as unchanged.
+                    edit = if (ok) edit.copy(description = edit.description.trim(), amountText = edit.amount!!.dong.toString()) else it.edit,
                 )
             }
         }
