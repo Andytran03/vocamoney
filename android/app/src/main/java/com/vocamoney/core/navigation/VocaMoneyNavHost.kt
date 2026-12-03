@@ -202,7 +202,18 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
                 }
                 composable(TopLevelDestination.VOICE.route) {
                     val voiceViewModel: VoiceViewModel = viewModel(factory = VoiceViewModel.factory(app))
-                    VoiceRoute(viewModel = voiceViewModel, onOpenHistory = openHistory)
+                    VoiceRoute(
+                        viewModel = voiceViewModel,
+                        onOpenHistory = openHistory,
+                        onOpenGrow = {
+                            navController.navigateToTab(TopLevelDestination.DASHBOARD)
+                            navController.navigate(GROW) { launchSingleTop = true }
+                        },
+                        onOpenGoal = { id ->
+                            navController.navigateToTab(TopLevelDestination.DASHBOARD)
+                            navController.navigate("$GROW_GOAL/$id")
+                        },
+                    )
                 }
                 composable(TopLevelDestination.SETTINGS.route) {
                     SettingsRoute(app = app, categoryCount = categoryCount, onReplayIntro = onReplayIntro)

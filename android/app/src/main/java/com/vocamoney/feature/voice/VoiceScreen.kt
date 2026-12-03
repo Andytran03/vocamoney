@@ -77,13 +77,20 @@ import com.vocamoney.domain.parser.ClarificationReason
 import com.vocamoney.domain.parser.DeferredIntent
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.domain.parser.RuleBasedIntentParser
+import com.vocamoney.domain.saving.SavingClarification
+import com.vocamoney.domain.saving.SavingNavigation
 import java.time.Instant
 import java.time.ZoneId
 
 private val DisplayZone: ZoneId = ZoneId.of(ParseContext.DEFAULT_ZONE)
 
 @Composable
-fun VoiceRoute(viewModel: VoiceViewModel, onOpenHistory: () -> Unit) {
+fun VoiceRoute(
+    viewModel: VoiceViewModel,
+    onOpenHistory: () -> Unit,
+    onOpenGrow: () -> Unit = {},
+    onOpenGoal: (String) -> Unit = {},
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // The microphone permission is asked only when the user taps the mic (VOI-01, BR-01).
@@ -117,6 +124,10 @@ fun VoiceRoute(viewModel: VoiceViewModel, onOpenHistory: () -> Unit) {
         onSimulateTap = viewModel::onSimulateTap,
         onOpenSettings = openAppSettings,
         onUndoSave = viewModel::onUndoSave,
+        onSavingChange = viewModel::onSavingChange,
+        onSavingConfirm = viewModel::onSavingConfirm,
+        onOpenGrow = onOpenGrow,
+        onOpenGoal = onOpenGoal,
     )
 }
 
@@ -142,6 +153,10 @@ fun VoiceScreen(
     onSimulateTap: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onUndoSave: () -> Unit = {},
+    onSavingChange: (SavingProposal) -> Unit = {},
+    onSavingConfirm: () -> Unit = {},
+    onOpenGrow: () -> Unit = {},
+    onOpenGoal: (String) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -155,9 +170,11 @@ fun VoiceScreen(
         when (state) {
             is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onAddItem, onSave, onCancel)
             is VoiceUiState.Saved -> SavedContent(state, onRecordAnother, onOpenHistory, onUndoSave)
+            is VoiceUiState.SavingPreview -> SavingPreviewContent(state, onSavingChange, onSavingConfirm, onCancel)
+            is VoiceUiState.SavingSaved -> SavingSavedContent(state, onRecordAnother, onOpenGoal)
             else -> CaptureContent(
                 state, micAvailable, micSimulated, onMicTap, onTypedSubmit,
-                simulatorAvailable, onSimulateTap, onCancel, onOpenSettings,
+                simulatorAvailable, onSimulateTap, onCancel, onOpenSettings, onOpenGrow,
             )
         }
     }
@@ -174,6 +191,7 @@ private fun CaptureContent(
     onSimulateTap: () -> Unit,
     onCancel: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenGrow: () -> Unit,
 ) {
     var typed by rememberSaveable { mutableStateOf("") }
     // A sentence that needs an amount comes back into the field so the user only adds the number.
@@ -231,7 +249,7 @@ private fun CaptureContent(
         textAlign = TextAlign.Center,
     )
 
-    StateMessage(state, onOpenSettings)
+    StateMessage(state, onOpenSettings, onOpenGrow)
 
     if (simulatorAvailable && !busy) {
         // Debug builds only: lets the flow run on an emulator without a Vietnamese recognizer.
@@ -278,7 +296,7 @@ private fun CaptureContent(
 
 /** The answer to the last sentence when it could not become a draft. */
 @Composable
-private fun StateMessage(state: VoiceUiState, onOpenSettings: () -> Unit) {
+private fun StateMessage(state: VoiceUiState, onOpenSettings: () -> Unit, onOpenGrow: () -> Unit = {}) {
     val (transcript, message) = when (state) {
         is VoiceUiState.Clarify -> state.transcript to when (state.reason) {
             ClarificationReason.AMOUNT_MISSING ->
@@ -304,6 +322,13 @@ private fun StateMessage(state: VoiceUiState, onOpenSettings: () -> Unit) {
         }
         VoiceUiState.PermissionDenied -> null to stringResource(R.string.voice_permission_denied)
         is VoiceUiState.Undone -> null to stringResource(R.string.voice_undone, state.count)
+        is VoiceUiState.SavingClarify -> state.transcript to stringResource(savingClarifyText(state.reason))
+        is VoiceUiState.SavingOpen -> state.transcript to stringResource(
+            when (state.target) {
+                SavingNavigation.QUERY_SAVING, SavingNavigation.QUERY_GOAL_FORECAST -> R.string.voice_saving_query
+                else -> R.string.voice_saving_challenge
+            },
+        )
         else -> return
     }
     GlassCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -311,6 +336,11 @@ private fun StateMessage(state: VoiceUiState, onOpenSettings: () -> Unit) {
             Text(stringResource(R.string.voice_heard, transcript), style = MaterialTheme.typography.titleMedium)
         }
         Text(message, style = MaterialTheme.typography.bodyLarge, color = VocaColors.Pending)
+        if (state is VoiceUiState.SavingOpen || state is VoiceUiState.SavingClarify) {
+            TextButton(onClick = onOpenGrow) {
+                Text(stringResource(R.string.dashboard_grow_open), style = MaterialTheme.typography.labelLarge, color = VocaColors.BrandGreen)
+            }
+        }
         if (state is VoiceUiState.PermissionDenied) {
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(R.string.voice_open_settings), style = MaterialTheme.typography.labelLarge, color = VocaColors.BrandGreen)

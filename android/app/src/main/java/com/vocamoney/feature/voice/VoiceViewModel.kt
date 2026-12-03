@@ -20,6 +20,21 @@ import com.vocamoney.domain.parser.IntentParser
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.domain.parser.ParseResult
 import com.vocamoney.domain.parser.RuleBasedIntentParser
+import com.vocamoney.data.saving.MoveOutcome
+import com.vocamoney.data.saving.MoveRequest
+import com.vocamoney.data.saving.SavingRepository
+import com.vocamoney.domain.saving.GoalDraft
+import com.vocamoney.domain.saving.GoalLifecycle
+import com.vocamoney.domain.saving.GoalRef
+import com.vocamoney.domain.saving.GoalRules
+import com.vocamoney.domain.saving.SavingClarification
+import com.vocamoney.domain.saving.SavingEntryKind
+import com.vocamoney.domain.saving.SavingIntent
+import com.vocamoney.domain.saving.SavingIntentParser
+import com.vocamoney.domain.saving.SavingNavigation
+import com.vocamoney.domain.saving.SavingRejection
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +52,20 @@ data class DraftOrigin(
     val source: EntrySource,
     val occurredAtUtc: Long,
 )
+
+/** A saving sentence turned into an editable proposal (slice S2). Only IDs from [goals] can be chosen. */
+sealed interface SavingProposal {
+    data class NewGoal(val name: String, val targetText: String, val deadline: LocalDate?) : SavingProposal
+
+    /** [goalId] stays null until one goal is resolved or picked from the list (several matches, S08). */
+    data class Move(val kind: SavingEntryKind, val amountText: String, val goalId: String?, val goalWords: String) : SavingProposal
+}
+
+sealed interface SavingFailure {
+    data class Rejected(val reason: SavingRejection) : SavingFailure
+    data object Conflict : SavingFailure
+    data object Failed : SavingFailure
+}
 
 /** Voice screen states (PRD §5). Each error state offers a way back. */
 sealed interface VoiceUiState {
@@ -79,6 +108,42 @@ sealed interface VoiceUiState {
 
     /** The last save was undone; the entries are soft-deleted with an audit event (UF-01 Undo). */
     data class Undone(val count: Int) : VoiceUiState
+
+    /** S2: a goal to create, or money to put in or take out, waiting for "Xác nhận". */
+    data class SavingPreview(
+        val origin: DraftOrigin,
+        val proposal: SavingProposal,
+        /** Open goals the user can pick; matching ones first. */
+        val goals: List<GoalRef>,
+        val today: LocalDate,
+        val saving: Boolean = false,
+        val failure: SavingFailure? = null,
+    ) : VoiceUiState {
+        val amountDong: Long?
+            get() = when (proposal) {
+                is SavingProposal.NewGoal -> GoalRules.parseTarget(proposal.targetText)?.dong
+                is SavingProposal.Move -> GoalRules.parseAmount(proposal.amountText)?.dong
+            }
+        val canSave: Boolean
+            get() = !saving && when (proposal) {
+                is SavingProposal.NewGoal -> GoalRules.validate(GoalDraft(proposal.name, proposal.targetText, proposal.deadline), today) != null
+                is SavingProposal.Move -> proposal.goalId != null && amountDong != null
+            }
+    }
+
+    /** The saving sentence needs something more; nothing is written (spec v2.1 §5). */
+    data class SavingClarify(val transcript: String, val reason: SavingClarification) : VoiceUiState
+
+    /** A question or a challenge request: it opens Tích lũy rather than answering by voice. */
+    data class SavingOpen(val transcript: String, val target: SavingNavigation) : VoiceUiState
+
+    data class SavingSaved(
+        val goalId: String,
+        val goalName: String,
+        val kind: SavingEntryKind?,
+        val amountDong: Long,
+        val alreadySaved: Boolean = false,
+    ) : VoiceUiState
 }
 
 class VoiceViewModel(
@@ -88,6 +153,7 @@ class VoiceViewModel(
     private val simulator: SpeechInput? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newKey: () -> String = { UUID.randomUUID().toString() },
+    private val saving: SavingRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<VoiceUiState>(VoiceUiState.Idle)
@@ -137,6 +203,7 @@ class VoiceViewModel(
 
     private suspend fun parse(transcript: String, provider: String, source: EntrySource) {
         _state.value = VoiceUiState.Processing(transcript)
+        if (parseSaving(transcript, provider, source)) return
         val result = try {
             parser.parse(transcript, ParseContext(nowUtcMillis = clock()))
         } catch (e: CancellationException) {
@@ -155,6 +222,80 @@ class VoiceViewModel(
             is ParseResult.NeedClarification -> VoiceUiState.Clarify(transcript, result.reason, result.description)
             is ParseResult.Deferred -> VoiceUiState.Deferred(transcript, result.intent)
             ParseResult.Unknown -> VoiceUiState.NotUnderstood(transcript)
+        }
+    }
+
+    /**
+     * Saving sentences go first; anything that is not about saving returns false and the
+     * expense parser reads it exactly as before (U01–U17 unchanged).
+     */
+    private suspend fun parseSaving(transcript: String, provider: String, source: EntrySource): Boolean {
+        val repo = saving ?: return false
+        val (intent, open) = try {
+            val open = repo.observeGoals().first().map { GoalRef(it.goal.id, it.goal.name, it.goal.lifecycle) }
+                .filter { it.lifecycle != GoalLifecycle.ARCHIVED }
+            SavingIntentParser.parse(transcript, open, repo.today()) to open
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null to emptyList()
+        }
+        intent ?: return false
+        val origin = DraftOrigin(newKey(), transcript, provider, source, clock())
+        _state.value = when (intent) {
+            is SavingIntent.CreateGoal -> VoiceUiState.SavingPreview(
+                origin, SavingProposal.NewGoal(intent.name, intent.target.dong.toString(), intent.deadline), open, repo.today(),
+            )
+            is SavingIntent.Move -> VoiceUiState.SavingPreview(
+                origin,
+                SavingProposal.Move(intent.kind, intent.amount.dong.toString(), intent.matches.singleOrNull()?.id, intent.goalWords),
+                // Matching goals first, so a pick list (several "Du lịch") is at hand.
+                intent.matches + open.filter { o -> intent.matches.none { it.id == o.id } },
+                repo.today(),
+            )
+            is SavingIntent.Clarify -> VoiceUiState.SavingClarify(transcript, intent.reason)
+            is SavingIntent.Navigate -> VoiceUiState.SavingOpen(transcript, intent.target)
+        }
+        return true
+    }
+
+    fun onSavingChange(proposal: SavingProposal) = _state.update { current ->
+        if (current is VoiceUiState.SavingPreview && !current.saving) current.copy(proposal = proposal, failure = null) else current
+    }
+
+    /** Explicit confirm; the draft's key makes a second tap or a retry write once. */
+    fun onSavingConfirm() {
+        val preview = _state.value as? VoiceUiState.SavingPreview ?: return
+        val repo = saving ?: return
+        if (!preview.canSave) return
+        _state.value = preview.copy(saving = true, failure = null)
+        work = viewModelScope.launch {
+            val next: VoiceUiState = try {
+                when (val p = preview.proposal) {
+                    is SavingProposal.NewGoal -> {
+                        val valid = GoalRules.validate(GoalDraft(p.name, p.targetText, p.deadline), preview.today)!!
+                        VoiceUiState.SavingSaved(repo.createGoal(valid), valid.name, null, valid.target.dong)
+                    }
+                    is SavingProposal.Move -> {
+                        val goalId = p.goalId!!
+                        val amount = preview.amountDong!!
+                        val request = MoveRequest(preview.origin.idempotencyKey, goalId, p.kind, amount, repo.today(), null, EntrySource.VOICE)
+                        val outcome = if (p.kind == SavingEntryKind.ALLOCATE) repo.allocate(request) else repo.release(request)
+                        val name = preview.goals.firstOrNull { it.id == goalId }?.name.orEmpty()
+                        when (outcome) {
+                            is MoveOutcome.Done -> VoiceUiState.SavingSaved(goalId, name, p.kind, amount)
+                            is MoveOutcome.AlreadyDone -> VoiceUiState.SavingSaved(goalId, name, p.kind, amount, alreadySaved = true)
+                            MoveOutcome.Conflict -> preview.copy(failure = SavingFailure.Conflict)
+                            is MoveOutcome.Rejected -> preview.copy(failure = SavingFailure.Rejected(outcome.reason))
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                preview.copy(failure = SavingFailure.Failed)
+            }
+            _state.value = next
         }
     }
 
@@ -208,6 +349,7 @@ class VoiceViewModel(
     fun onCancel() {
         val current = _state.value
         if (current is VoiceUiState.Preview && current.saving) return
+        if (current is VoiceUiState.SavingPreview && current.saving) return
         work?.cancel()
         _state.value = VoiceUiState.Idle
     }
@@ -238,7 +380,8 @@ class VoiceViewModel(
 
     private fun isRestartable(state: VoiceUiState) = state is VoiceUiState.Clarify || state is VoiceUiState.Deferred ||
         state is VoiceUiState.NotUnderstood || state is VoiceUiState.AsrFailed || state is VoiceUiState.Saved ||
-        state is VoiceUiState.PermissionDenied || state is VoiceUiState.Undone
+        state is VoiceUiState.PermissionDenied || state is VoiceUiState.Undone ||
+        state is VoiceUiState.SavingClarify || state is VoiceUiState.SavingOpen || state is VoiceUiState.SavingSaved
 
     private fun updatePreview(transform: (VoiceUiState.Preview) -> VoiceUiState.Preview) {
         _state.update { current -> if (current is VoiceUiState.Preview && !current.saving) transform(current) else current }
@@ -248,7 +391,9 @@ class VoiceViewModel(
         const val TYPED_PROVIDER = "typed"
 
         fun factory(app: VocaMoneyApp): ViewModelProvider.Factory = viewModelFactory {
-            initializer { VoiceViewModel(app.parser, app.ledgerRepository, app.speechInput, app.speechSimulator) }
+            initializer {
+                VoiceViewModel(app.parser, app.ledgerRepository, app.speechInput, app.speechSimulator, saving = app.savingRepository)
+            }
         }
     }
 }

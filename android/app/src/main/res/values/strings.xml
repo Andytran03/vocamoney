@@ -284,4 +284,26 @@
     <string name="dashboard_grow_empty">Đặt mục tiêu đầu tiên và theo dõi số tiền bạn dành riêng.</string>
     <string name="dashboard_grow_total">Đã dành riêng %1$s</string>
     <string name="dashboard_grow_open">Mở Tích lũy</string>
+    <!-- Giọng nói cho tích lũy (S2) -->
+    <string name="voice_saving_new_goal">Tạo mục tiêu mới</string>
+    <string name="voice_saving_allocate">Bỏ tiền vào mục tiêu</string>
+    <string name="voice_saving_release">Rút tiền từ mục tiêu</string>
+    <string name="voice_saving_pick_goal">Mục tiêu</string>
+    <string name="voice_saving_which_goal">Chọn mục tiêu cho “%1$s”.</string>
+    <string name="voice_saving_no_goals">Chưa có mục tiêu nào. Hãy tạo mục tiêu trong Tích lũy trước.</string>
+    <string name="voice_saving_today">Ghi cho ngày hôm nay. Muốn chọn ngày khác, hãy ghi trong màn mục tiêu.</string>
+    <string name="voice_saving_deadline_note">Hạn chót tính theo lịch, ví dụ 31/08 thêm 6 tháng là cuối tháng 2.</string>
+    <string name="voice_saving_confirm">Xác nhận</string>
+    <string name="voice_saving_exceeds">Số rút lớn hơn số đang có trong mục tiêu.</string>
+    <string name="voice_saving_created">Đã tạo mục tiêu %1$s</string>
+    <string name="voice_saving_allocated">Đã bỏ vào %1$s</string>
+    <string name="voice_saving_released">Đã rút từ %1$s</string>
+    <string name="voice_saving_open_goal">Mở mục tiêu</string>
+    <string name="voice_saving_goal_missing">Bạn muốn tạo mục tiêu mới hay bỏ vào mục tiêu nào? Ví dụ: “Bỏ 200 nghìn vào quỹ du lịch”.</string>
+    <string name="voice_saving_name_missing">Mục tiêu tên là gì? Ví dụ: “Tạo quỹ du lịch 20 triệu trong 6 tháng”.</string>
+    <string name="voice_saving_amount_missing">Bạn muốn ghi bao nhiêu tiền? Hãy nói kèm số tiền, ví dụ 200 nghìn.</string>
+    <string name="voice_saving_amount_invalid">Số tiền phải từ 1 ₫ đến 100 tỷ ₫.</string>
+    <string name="voice_saving_mixed">Câu này có nhiều việc. Hãy nói từng việc một: một câu cho tích lũy, một câu cho khoản chi.</string>
+    <string name="voice_saving_query">Câu hỏi về tích lũy chưa trả lời bằng giọng nói. Mở Tích lũy để xem số đã dành riêng.</string>
+    <string name="voice_saving_challenge">Thử thách tiết kiệm nằm trong Tích lũy. Không có gì được ghi tự động.</string>
 </resources>
