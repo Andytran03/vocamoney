@@ -1,7 +1,5 @@
 package com.vocamoney.core.designsystem
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,22 +22,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -47,21 +42,51 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-val GlassShape: Shape = RoundedCornerShape(24.dp)
+val GlassShape: Shape = RoundedCornerShape(22.dp)
 
-/** Card surface: solid charcoal with a hairline edge. (Name kept from the glass pass; the palette is now flat.) */
+/** Thin light edge that fades downwards, like the Figma glass cards. */
+private val GlassEdge = Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x0DFFFFFF)))
+
+/**
+ * Glass surface: translucent white fill and a fine gradient edge.
+ * Compose cannot blur what lies behind a view, so the Figma background blur is approximated by the fill.
+ */
 fun Modifier.glass(shape: Shape = GlassShape): Modifier = this
     .clip(shape)
     .background(VocaColors.Surface, shape)
-    .border(1.dp, VocaColors.BorderSubtle, shape)
+    .border(1.dp, GlassEdge, shape)
 
-/** Flat near-black screen background. */
+/** Near-black screen with the two soft green glows ("Glow/Top", "Glow/Bottom") from every Figma screen. */
 @Composable
-fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun GlowBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(VocaColors.BgBase),
+            .background(VocaColors.BgBase)
+            .drawBehind {
+                val topCenter = Offset(size.width * 0.1f, -size.height * 0.03f)
+                val topRadius = size.width * 0.95f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(VocaColors.BrandGreen.copy(alpha = 0.20f), Color.Transparent),
+                        center = topCenter,
+                        radius = topRadius,
+                    ),
+                    radius = topRadius,
+                    center = topCenter,
+                )
+                val bottomCenter = Offset(size.width * 1.05f, size.height * 0.88f)
+                val bottomRadius = size.width * 0.8f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(VocaColors.BrandGreen.copy(alpha = 0.09f), Color.Transparent),
+                        center = bottomCenter,
+                        radius = bottomRadius,
+                    ),
+                    radius = bottomRadius,
+                    center = bottomCenter,
+                )
+            },
         content = content,
     )
 }
@@ -82,74 +107,32 @@ fun GlassCard(
     )
 }
 
-/** Card fills. Each info card gets its own tone so they are easy to tell apart. */
-enum class CardTone(val container: Color, val content: Color) {
-    Charcoal(VocaColors.Surface, VocaColors.TextPrimary),
-    Lime(VocaColors.Lime, VocaColors.OnLime),
-    Coral(VocaColors.Coral, VocaColors.OnCoral),
-    Lavender(VocaColors.Lavender, VocaColors.OnTone),
-    Sky(VocaColors.Sky, VocaColors.OnTone),
-    Mint(VocaColors.Mint, VocaColors.OnTone),
-    Peach(VocaColors.Peach, VocaColors.OnTone),
-    Paper(VocaColors.Paper, VocaColors.OnPaper),
-}
-
-/** Solid coloured card. Text inside defaults to the tone's content colour. */
+/** Green glass header that runs up under the status bar, rounded at the bottom (S04, S07). */
 @Composable
-fun ToneCard(
-    tone: CardTone,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(Spacing.m),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    CompositionLocalProvider(LocalContentColor provides tone.content) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .clip(GlassShape)
-                .background(tone.container, GlassShape)
-                .padding(contentPadding),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            content = content,
-        )
-    }
-}
-
-/** A 3D colour icon (Fluent Emoji 3D, MIT, see third_party/fluentui-emoji). Decorative: no content description. */
-@Composable
-fun Icon3D(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, enabled: Boolean = true) {
-    Image(
-        painter = painterResource(icon),
-        contentDescription = null,
-        modifier = modifier.size(size).alpha(if (enabled) 1f else 0.45f),
-        colorFilter = if (enabled) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+fun HeroHeader(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    0f to VocaColors.HeroTop,
+                    0.45f to VocaColors.HeroMid,
+                    1f to Color(0x0AFFFFFF),
+                ),
+            )
+            .border(1.dp, Brush.verticalGradient(listOf(Color.Transparent, Color(0x1FFFFFFF))), shape)
+            .statusBarsPadding()
+            .padding(horizontal = Spacing.gutter, vertical = Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        content = content,
     )
 }
 
-/**
- * Lime header that runs up under the status bar, rounded at the bottom (S04, S07).
- * Content inside defaults to dark [VocaColors.OnLime] text.
- */
+/** Primary action: neon green pill. */
 @Composable
-fun HeroHeader(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)
-    CompositionLocalProvider(LocalContentColor provides VocaColors.OnLime) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(VocaColors.Lime)
-                .statusBarsPadding()
-                .padding(horizontal = Spacing.gutter, vertical = Spacing.m),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            content = content,
-        )
-    }
-}
-
-/** Primary action: lime pill. */
-@Composable
-fun PillButton(
+fun NeonButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -161,9 +144,9 @@ fun PillButton(
         enabled = enabled,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = VocaColors.Lime,
-            contentColor = VocaColors.OnLime,
-            disabledContainerColor = VocaColors.LimeDeep,
+            containerColor = VocaColors.BrandGreen,
+            contentColor = VocaColors.OnGreen,
+            disabledContainerColor = Color(0xFF1D4A31),
             disabledContentColor = Color(0x73FFFFFF),
         ),
         contentPadding = PaddingValues(horizontal = 22.dp),
@@ -172,21 +155,15 @@ fun PillButton(
     }
 }
 
-enum class PillTone {
-    Success, Pending, Neutral,
-
-    /** Dark pill for use on a lime or coral card. */
-    OnAccent,
-}
+enum class PillTone { Success, Pending, Neutral }
 
 /** Small status chip with a leading dot ("Đã ghi nhận", "Bản nháp"). */
 @Composable
 fun StatusPill(text: String, tone: PillTone, modifier: Modifier = Modifier) {
     val (fg, bg) = when (tone) {
-        PillTone.Success -> VocaColors.Lime to VocaColors.LimeTint
+        PillTone.Success -> VocaColors.BrandGreen to VocaColors.GreenTint
         PillTone.Pending -> VocaColors.Pending to VocaColors.PendingTint
         PillTone.Neutral -> VocaColors.TextSecondary to VocaColors.Surface2
-        PillTone.OnAccent -> VocaColors.TextPrimary to VocaColors.OnLime
     }
     Row(
         modifier = modifier
@@ -197,42 +174,43 @@ fun StatusPill(text: String, tone: PillTone, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (tone == PillTone.Success || tone == PillTone.Pending) {
+        if (tone != PillTone.Neutral) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(fg))
         }
         Text(text, style = MaterialTheme.typography.labelMedium, color = fg)
     }
 }
 
-/** 3D icon on a soft round plate that suits the card it sits on (category and settings icons). */
+/** Round icon in a glass ring, used for category and settings icons. */
 @Composable
-fun IconBadge(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    val plate = if (LocalContentColor.current == VocaColors.TextPrimary) VocaColors.Surface2 else Color.White.copy(alpha = 0.45f)
+fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp, tint: Color = VocaColors.BrandGreen) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(plate),
+            .background(VocaColors.Surface2)
+            .border(1.dp, VocaColors.BorderSubtle, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon3D(icon, size = size * 0.62f)
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.45f))
     }
 }
 
 /**
- * Big lime mic (S05). Two faint rings sit around it. When [enabled] is false it turns grey,
+ * Big neon mic (S05). Two faint rings sit around it. When [enabled] is false it turns grey,
  * so the screen never pretends to record before the ASR slice ships.
  */
 @Composable
 fun MicButton(
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fill = if (enabled) VocaColors.Lime else VocaColors.Surface2
-    val ring = if (enabled) VocaColors.Lime else Color.White
+    val fill = if (enabled) VocaColors.BrandGreen else VocaColors.Surface2
+    val tint = if (enabled) VocaColors.OnGreen else VocaColors.TextMuted
+    val ring = if (enabled) VocaColors.BrandGreen else Color.White
     Box(
         modifier = modifier
             .size(168.dp)
@@ -251,19 +229,19 @@ fun MicButton(
                 .semantics { this.contentDescription = contentDescription },
             contentAlignment = Alignment.Center,
         ) {
-            Icon3D(icon, size = 52.dp, enabled = enabled)
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(40.dp))
         }
     }
 }
 
-/** Empty state: a soft lime halo with an icon in the middle (S08b). */
+/** Empty state: a glowing halo with an icon in the middle (S08b). */
 @Composable
-fun EmptyHalo(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
+fun EmptyHalo(icon: ImageVector, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(128.dp)
             .background(
-                Brush.radialGradient(listOf(VocaColors.Lime.copy(alpha = 0.2f), Color.Transparent)),
+                Brush.radialGradient(listOf(VocaColors.BrandGreen.copy(alpha = 0.2f), Color.Transparent)),
                 CircleShape,
             ),
         contentAlignment = Alignment.Center,
@@ -285,14 +263,14 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** One row in a card list (works on charcoal and on tone cards) (S10): icon, title, subtitle and an optional trailing slot. */
+/** One row in a glass list (S10): icon, title, subtitle and an optional trailing slot. */
 @Composable
 fun ListRow(
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,
-    titleColor: Color = LocalContentColor.current,
+    titleColor: Color = VocaColors.TextPrimary,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -308,11 +286,7 @@ fun ListRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
             if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (titleColor == VocaColors.TextPrimary) VocaColors.TextSecondary else titleColor.copy(alpha = 0.72f),
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
             }
         }
         if (trailing != null) {

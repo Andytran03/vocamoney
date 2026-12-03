@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,7 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.vocamoney.R
 import com.vocamoney.core.designsystem.EmptyHalo
-import com.vocamoney.core.designsystem.PillButton
+import com.vocamoney.core.designsystem.NeonButton
 import com.vocamoney.core.designsystem.SectionScreen
 import com.vocamoney.core.designsystem.Spacing
 import com.vocamoney.core.designsystem.VocaColors
@@ -31,7 +33,7 @@ fun HistoryScreen(onStartVoice: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            EmptyHalo(R.drawable.ic3d_inbox)
+            EmptyHalo(Icons.Outlined.Inbox)
             Spacer(Modifier.height(Spacing.s))
             Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(
@@ -41,7 +43,7 @@ fun HistoryScreen(onStartVoice: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(Spacing.s))
-            PillButton(text = stringResource(R.string.history_first_entry), onClick = onStartVoice)
+            NeonButton(text = stringResource(R.string.history_first_entry), onClick = onStartVoice)
             Spacer(Modifier.height(Spacing.s))
             Text(stringResource(R.string.coming_in_slice), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextMuted)
         }

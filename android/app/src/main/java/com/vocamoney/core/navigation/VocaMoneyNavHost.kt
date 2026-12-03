@@ -1,6 +1,5 @@
 package com.vocamoney.core.navigation
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -17,6 +16,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,8 +45,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vocamoney.R
-import com.vocamoney.core.designsystem.AppBackground
-import com.vocamoney.core.designsystem.Icon3D
+import com.vocamoney.core.designsystem.GlowBackground
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
 import com.vocamoney.feature.history.HistoryScreen
@@ -51,12 +56,12 @@ import com.vocamoney.feature.voice.VoiceScreen
 enum class TopLevelDestination(
     val route: String,
     @StringRes val labelRes: Int,
-    @DrawableRes val icon: Int,
+    val icon: ImageVector,
 ) {
-    DASHBOARD("dashboard", R.string.tab_dashboard, R.drawable.ic3d_home),
-    HISTORY("history", R.string.tab_history, R.drawable.ic3d_history),
-    VOICE("voice", R.string.tab_voice, R.drawable.ic3d_mic),
-    SETTINGS("settings", R.string.tab_settings, R.drawable.ic3d_settings),
+    DASHBOARD("dashboard", R.string.tab_dashboard, Icons.Rounded.Home),
+    HISTORY("history", R.string.tab_history, Icons.Rounded.History),
+    VOICE("voice", R.string.tab_voice, Icons.Rounded.Mic),
+    SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune),
 }
 
 private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
@@ -74,10 +79,10 @@ fun VocaMoneyNavHost(categoryCount: Int) {
     val currentDestination = backStackEntry?.destination
     val openVoice = { navController.navigateToTab(TopLevelDestination.VOICE) }
 
-    AppBackground {
+    GlowBackground {
         Scaffold(
             containerColor = Color.Transparent,
-            // Screens handle the status bar themselves so the lime hero can run up under it.
+            // Screens handle the status bar themselves so the green hero can run up under it.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 PillBottomBar(
@@ -102,7 +107,7 @@ fun VocaMoneyNavHost(categoryCount: Int) {
 }
 
 /**
- * Floating pill bar from the Figma BottomNav: the selected tab is a lime pill with its label,
+ * Floating pill bar from the Figma BottomNav: the selected tab is a green pill with its label,
  * the others show only their icon (their label stays as the accessible name).
  */
 @Composable
@@ -131,7 +136,7 @@ private fun PillBottomBar(
                     .height(52.dp)
                     .widthIn(min = 52.dp)
                     .clip(CircleShape)
-                    .background(if (selected) VocaColors.Lime else Color.Transparent)
+                    .background(if (selected) VocaColors.BrandGreen else Color.Transparent)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(destination) })
                     // Unselected tabs show no text, so the label becomes their accessible name.
                     .then(if (selected) Modifier else Modifier.semantics { contentDescription = label })
@@ -140,9 +145,14 @@ private fun PillBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon3D(destination.icon, size = 26.dp)
+                Icon(
+                    imageVector = destination.icon,
+                    contentDescription = null,
+                    tint = if (selected) VocaColors.OnGreen else VocaColors.TextSecondary,
+                    modifier = Modifier.size(22.dp),
+                )
                 if (selected) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = VocaColors.OnLime)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = VocaColors.OnGreen)
                 }
             }
         }
