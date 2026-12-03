@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +31,7 @@ fun HistoryScreen(onStartVoice: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            EmptyHalo(Icons.Outlined.Inbox)
+            EmptyHalo(R.drawable.ic3d_inbox)
             Spacer(Modifier.height(Spacing.s))
             Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(

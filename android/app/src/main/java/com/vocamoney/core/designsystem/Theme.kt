@@ -37,6 +37,13 @@ object VocaColors {
     val Paper = Color(0xFFF5F5F0)
     val OnPaper = Color(0xFF121212)
 
+    /** Extra card tones so info cards are easy to tell apart. Text on all of them is [OnTone]. */
+    val Lavender = Color(0xFFC8B6FF)
+    val Sky = Color(0xFF9ED3FF)
+    val Mint = Color(0xFFA6E8C4)
+    val Peach = Color(0xFFFFCB8E)
+    val OnTone = Color(0xFF141414)
+
     val BgBase = Color(0xFF0D0D0D)
 
     /** Solid charcoal surfaces (the reference has no glass). */

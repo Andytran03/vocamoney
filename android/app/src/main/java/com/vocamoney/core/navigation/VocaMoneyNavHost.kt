@@ -1,5 +1,6 @@
 package com.vocamoney.core.navigation
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -16,12 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +40,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vocamoney.R
 import com.vocamoney.core.designsystem.AppBackground
+import com.vocamoney.core.designsystem.Icon3D
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
 import com.vocamoney.feature.history.HistoryScreen
@@ -56,12 +51,12 @@ import com.vocamoney.feature.voice.VoiceScreen
 enum class TopLevelDestination(
     val route: String,
     @StringRes val labelRes: Int,
-    val icon: ImageVector,
+    @DrawableRes val icon: Int,
 ) {
-    DASHBOARD("dashboard", R.string.tab_dashboard, Icons.Rounded.Home),
-    HISTORY("history", R.string.tab_history, Icons.Rounded.History),
-    VOICE("voice", R.string.tab_voice, Icons.Rounded.Mic),
-    SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune),
+    DASHBOARD("dashboard", R.string.tab_dashboard, R.drawable.ic3d_home),
+    HISTORY("history", R.string.tab_history, R.drawable.ic3d_history),
+    VOICE("voice", R.string.tab_voice, R.drawable.ic3d_mic),
+    SETTINGS("settings", R.string.tab_settings, R.drawable.ic3d_settings),
 }
 
 private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
@@ -145,12 +140,7 @@ private fun PillBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = destination.icon,
-                    contentDescription = null,
-                    tint = if (selected) VocaColors.OnLime else VocaColors.TextSecondary,
-                    modifier = Modifier.size(22.dp),
-                )
+                Icon3D(destination.icon, size = 26.dp)
                 if (selected) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = VocaColors.OnLime)
                 }

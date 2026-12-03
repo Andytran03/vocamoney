@@ -55,4 +55,12 @@ class DesignTokensContrastTest {
 
     @Test
     fun dimmedLabelOnLime() = assertAA("on-lime at 72 percent on lime", blend(VocaColors.OnLime, VocaColors.Lime, 0.72f), VocaColors.Lime)
+
+    @Test
+    fun textOnEveryCardTone() = CardTone.entries.forEach { assertAA("text on ${it.name} card", it.content, it.container) }
+
+    @Test
+    fun dimmedTextOnLightTones() = listOf(CardTone.Lavender, CardTone.Sky, CardTone.Mint, CardTone.Peach).forEach {
+        assertAA("dimmed text on ${it.name} card", blend(it.content, it.container, 0.72f), it.container)
+    }
 }

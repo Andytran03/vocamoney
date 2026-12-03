@@ -1,5 +1,7 @@
 package com.vocamoney.core.designsystem
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,12 +31,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -75,6 +79,50 @@ fun GlassCard(
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
         content = content,
+    )
+}
+
+/** Card fills. Each info card gets its own tone so they are easy to tell apart. */
+enum class CardTone(val container: Color, val content: Color) {
+    Charcoal(VocaColors.Surface, VocaColors.TextPrimary),
+    Lime(VocaColors.Lime, VocaColors.OnLime),
+    Coral(VocaColors.Coral, VocaColors.OnCoral),
+    Lavender(VocaColors.Lavender, VocaColors.OnTone),
+    Sky(VocaColors.Sky, VocaColors.OnTone),
+    Mint(VocaColors.Mint, VocaColors.OnTone),
+    Peach(VocaColors.Peach, VocaColors.OnTone),
+    Paper(VocaColors.Paper, VocaColors.OnPaper),
+}
+
+/** Solid coloured card. Text inside defaults to the tone's content colour. */
+@Composable
+fun ToneCard(
+    tone: CardTone,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(Spacing.m),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalContentColor provides tone.content) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(GlassShape)
+                .background(tone.container, GlassShape)
+                .padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            content = content,
+        )
+    }
+}
+
+/** A 3D colour icon (Fluent Emoji 3D, MIT, see third_party/fluentui-emoji). Decorative: no content description. */
+@Composable
+fun Icon3D(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, enabled: Boolean = true) {
+    Image(
+        painter = painterResource(icon),
+        contentDescription = null,
+        modifier = modifier.size(size).alpha(if (enabled) 1f else 0.45f),
+        colorFilter = if (enabled) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
     )
 }
 
@@ -156,18 +204,18 @@ fun StatusPill(text: String, tone: PillTone, modifier: Modifier = Modifier) {
     }
 }
 
-/** Round icon in a charcoal ring, used for category and settings icons. */
+/** 3D icon on a soft round plate that suits the card it sits on (category and settings icons). */
 @Composable
-fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp, tint: Color = VocaColors.Lime) {
+fun IconBadge(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    val plate = if (LocalContentColor.current == VocaColors.TextPrimary) VocaColors.Surface2 else Color.White.copy(alpha = 0.45f)
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(VocaColors.Surface2)
-            .border(1.dp, VocaColors.BorderSubtle, CircleShape),
+            .background(plate),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.45f))
+        Icon3D(icon, size = size * 0.62f)
     }
 }
 
@@ -177,14 +225,13 @@ fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp
  */
 @Composable
 fun MicButton(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val fill = if (enabled) VocaColors.Lime else VocaColors.Surface2
-    val tint = if (enabled) VocaColors.OnLime else VocaColors.TextMuted
     val ring = if (enabled) VocaColors.Lime else Color.White
     Box(
         modifier = modifier
@@ -204,14 +251,14 @@ fun MicButton(
                 .semantics { this.contentDescription = contentDescription },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(40.dp))
+            Icon3D(icon, size = 52.dp, enabled = enabled)
         }
     }
 }
 
 /** Empty state: a soft lime halo with an icon in the middle (S08b). */
 @Composable
-fun EmptyHalo(icon: ImageVector, modifier: Modifier = Modifier) {
+fun EmptyHalo(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(128.dp)
@@ -238,14 +285,14 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** One row in a card list (S10): icon, title, subtitle and an optional trailing slot. */
+/** One row in a card list (works on charcoal and on tone cards) (S10): icon, title, subtitle and an optional trailing slot. */
 @Composable
 fun ListRow(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,
-    titleColor: Color = VocaColors.TextPrimary,
+    titleColor: Color = LocalContentColor.current,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -261,7 +308,11 @@ fun ListRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (titleColor == VocaColors.TextPrimary) VocaColors.TextSecondary else titleColor.copy(alpha = 0.72f),
+                )
             }
         }
         if (trailing != null) {

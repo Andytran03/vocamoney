@@ -19,10 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.PieChart
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,16 +26,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.vocamoney.R
-import com.vocamoney.core.designsystem.GlassCard
+import com.vocamoney.core.designsystem.CardTone
 import com.vocamoney.core.designsystem.HeroHeader
+import com.vocamoney.core.designsystem.Icon3D
 import com.vocamoney.core.designsystem.IconBadge
 import com.vocamoney.core.designsystem.PillTone
 import com.vocamoney.core.designsystem.Spacing
 import com.vocamoney.core.designsystem.StatusPill
+import com.vocamoney.core.designsystem.ToneCard
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.core.designsystem.VocaType
 
@@ -64,7 +63,7 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
                         .background(VocaColors.OnLime),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Person, contentDescription = null, tint = VocaColors.Lime, modifier = Modifier.size(20.dp))
+                    Icon3D(R.drawable.ic3d_user, size = 26.dp)
                 }
                 Spacer(Modifier.size(12.dp))
                 Column {
@@ -85,13 +84,13 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BankInboxCard()
-            GlassCard {
+            ToneCard(CardTone.Peach) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Outlined.PieChart)
+                    IconBadge(R.drawable.ic3d_chart)
                     Spacer(Modifier.size(12.dp))
                     Text(stringResource(R.string.dashboard_by_category), style = MaterialTheme.typography.titleLarge)
                 }
-                Text(stringResource(R.string.dashboard_by_category_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+                Text(stringResource(R.string.dashboard_by_category_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.OnTone.copy(alpha = 0.72f))
             }
         }
     }
@@ -123,7 +122,7 @@ private fun SayCard(onStartVoice: () -> Unit) {
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(VocaColors.Lime),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Mic, contentDescription = null, tint = VocaColors.OnLime, modifier = Modifier.size(20.dp))
+                Icon3D(R.drawable.ic3d_mic, size = 30.dp)
             }
             Text(
                 stringResource(R.string.dashboard_tap_to_speak),
@@ -149,10 +148,10 @@ private fun BankInboxCard() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(VocaColors.OnCoral),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.4f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Inbox, contentDescription = null, tint = VocaColors.Coral, modifier = Modifier.size(20.dp))
+            Icon3D(R.drawable.ic3d_inbox, size = 28.dp)
         }
         Spacer(Modifier.size(12.dp))
         Column {
