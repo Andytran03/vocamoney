@@ -8,7 +8,12 @@
       "expected": {
         "intent": "EXPENSE",
         "items": [
-          { "description": "Cà phê", "amount_vnd": 35000, "category_id": "FOOD_COFFEE", "payment_method": "UNKNOWN" }
+          {
+            "description": "Cà phê",
+            "amount_vnd": 35000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          }
         ]
       }
     },
@@ -18,7 +23,12 @@
       "expected": {
         "intent": "EXPENSE",
         "items": [
-          { "description": "Cà phê", "amount_vnd": 35000, "category_id": "FOOD_COFFEE", "payment_method": "UNKNOWN" }
+          {
+            "description": "Cà phê",
+            "amount_vnd": 35000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          }
         ]
       }
     },
@@ -28,8 +38,18 @@
       "expected": {
         "intent": "MULTI_EXPENSE",
         "items": [
-          { "description": "Rau", "amount_vnd": 30000, "category_id": "FOOD_GROCERIES", "payment_method": "UNKNOWN" },
-          { "description": "Thịt", "amount_vnd": 90000, "category_id": "FOOD_GROCERIES", "payment_method": "UNKNOWN" }
+          {
+            "description": "Rau",
+            "amount_vnd": 30000,
+            "category_id": "FOOD_GROCERIES",
+            "payment_method": "UNKNOWN"
+          },
+          {
+            "description": "Thịt",
+            "amount_vnd": 90000,
+            "category_id": "FOOD_GROCERIES",
+            "payment_method": "UNKNOWN"
+          }
         ]
       }
     },
@@ -40,8 +60,18 @@
         "intent": "MULTI_EXPENSE",
         "relative_date": "TODAY_MORNING",
         "items": [
-          { "description": "Bánh mì", "amount_vnd": 25000, "category_id": "FOOD_BREAKFAST", "payment_method": "UNKNOWN" },
-          { "description": "Cà phê", "amount_vnd": 35000, "category_id": "FOOD_COFFEE", "payment_method": "UNKNOWN" }
+          {
+            "description": "Bánh mì",
+            "amount_vnd": 25000,
+            "category_id": "FOOD_BREAKFAST",
+            "payment_method": "UNKNOWN"
+          },
+          {
+            "description": "Cà phê",
+            "amount_vnd": 35000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          }
         ]
       }
     },
@@ -51,7 +81,12 @@
       "expected": {
         "intent": "EXPENSE",
         "items": [
-          { "description": "Đổ xăng", "amount_vnd": 50000, "category_id": "TRANSPORT_FUEL", "payment_method": "UNKNOWN" }
+          {
+            "description": "Đổ xăng",
+            "amount_vnd": 50000,
+            "category_id": "TRANSPORT_FUEL",
+            "payment_method": "UNKNOWN"
+          }
         ]
       }
     },
@@ -61,7 +96,12 @@
       "expected": {
         "intent": "EXPENSE",
         "items": [
-          { "description": "Đổ xăng xe máy", "amount_vnd": 50000, "category_id": "TRANSPORT_FUEL", "payment_method": "CASH" }
+          {
+            "description": "Đổ xăng xe máy",
+            "amount_vnd": 50000,
+            "category_id": "TRANSPORT_FUEL",
+            "payment_method": "CASH"
+          }
         ]
       }
     },
@@ -71,7 +111,12 @@
       "expected": {
         "intent": "INCOME",
         "items": [
-          { "description": "Lương", "amount_vnd": 15000000, "category_id": "INCOME_SALARY", "payment_method": "UNKNOWN" }
+          {
+            "description": "Lương",
+            "amount_vnd": 15000000,
+            "category_id": "INCOME_SALARY",
+            "payment_method": "UNKNOWN"
+          }
         ]
       }
     },
@@ -80,7 +125,9 @@
       "transcript": "Mua cà phê",
       "expected": {
         "intent": "CLARIFICATION",
-        "unresolved_fields": ["amount_vnd"],
+        "unresolved_fields": [
+          "amount_vnd"
+        ],
         "note": "Thiếu số tiền: hỏi lại, trừ khi có giao dịch ngân hàng làm ngữ cảnh."
       }
     },
@@ -109,6 +156,124 @@
       "expected": {
         "intent": "UNKNOWN",
         "note": "Không ghi sổ."
+      }
+    },
+    {
+      "id": "U12",
+      "transcript": "Ăn sáng 25k, cà phê 20k, đổ xăng 50k",
+      "expected": {
+        "intent": "MULTI_EXPENSE",
+        "items": [
+          {
+            "description": "Ăn sáng",
+            "amount_vnd": 25000,
+            "category_id": "FOOD_BREAKFAST",
+            "payment_method": "UNKNOWN"
+          },
+          {
+            "description": "Cà phê",
+            "amount_vnd": 20000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          },
+          {
+            "description": "Đổ xăng",
+            "amount_vnd": 50000,
+            "category_id": "TRANSPORT_FUEL",
+            "payment_method": "UNKNOWN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U13",
+      "transcript": "Rau 30k tiền mặt, thịt 90k chuyển khoản",
+      "expected": {
+        "intent": "MULTI_EXPENSE",
+        "items": [
+          {
+            "description": "Rau",
+            "amount_vnd": 30000,
+            "category_id": "FOOD_GROCERIES",
+            "payment_method": "CASH"
+          },
+          {
+            "description": "Thịt",
+            "amount_vnd": 90000,
+            "category_id": "FOOD_GROCERIES",
+            "payment_method": "BANK"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U14",
+      "transcript": "35k cà phê, 25 nghìn bánh mì",
+      "expected": {
+        "intent": "MULTI_EXPENSE",
+        "items": [
+          {
+            "description": "Cà phê",
+            "amount_vnd": 35000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          },
+          {
+            "description": "Bánh mì",
+            "amount_vnd": 25000,
+            "category_id": "FOOD_BREAKFAST",
+            "payment_method": "UNKNOWN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U15",
+      "transcript": "Mua 2 ly cà phê 70k",
+      "expected": {
+        "intent": "EXPENSE",
+        "items": [
+          {
+            "description": "2 ly cà phê",
+            "amount_vnd": 70000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U16",
+      "transcript": "Mua rau với thịt hết 120 nghìn",
+      "expected": {
+        "intent": "EXPENSE",
+        "items": [
+          {
+            "description": "Rau với thịt",
+            "amount_vnd": 120000,
+            "category_id": "FOOD_GROCERIES",
+            "payment_method": "UNKNOWN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U17",
+      "transcript": "Cà phê 35k và bánh mì",
+      "expected": {
+        "intent": "EXPENSE",
+        "items": [
+          {
+            "description": "Cà phê",
+            "amount_vnd": 35000,
+            "category_id": "FOOD_COFFEE",
+            "payment_method": "UNKNOWN"
+          }
+        ],
+        "items_missing_amount": [
+          "Bánh mì"
+        ],
+        "note": "Khoản thiếu số tiền hiện trên màn xem trước để người dùng điền, không bị bỏ qua."
       }
     }
   ]

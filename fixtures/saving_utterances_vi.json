@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0",
+  "description": "Câu nói về tích lũy và thử thách (spec Tích lũy & Thử thách v2.1 §9, S01–S10). Ngày giả định 03/12/2026. Dữ liệu giả, không chứa thông tin người thật.",
+  "today": "2026-12-03",
+  "goals": [
+    { "id": "g-travel", "name": "Du lịch" },
+    { "id": "g-reserve", "name": "Dự phòng" }
+  ],
+  "utterances": [
+    {
+      "id": "S01",
+      "transcript": "Tạo quỹ du lịch 20 triệu trong 6 tháng",
+      "expected": { "intent": "CREATE_GOAL", "name": "Du lịch", "amount_vnd": 20000000, "deadline": "2027-06-03" }
+    },
+    {
+      "id": "S02",
+      "transcript": "Bỏ 200 nghìn vào quỹ du lịch",
+      "expected": { "intent": "CREATE_ALLOCATION", "amount_vnd": 200000, "goal_ids": ["g-travel"] }
+    },
+    {
+      "id": "S03",
+      "transcript": "Rút 50k từ quỹ du lịch",
+      "expected": { "intent": "CREATE_RELEASE", "amount_vnd": 50000, "goal_ids": ["g-travel"] }
+    },
+    {
+      "id": "S04",
+      "transcript": "Tiết kiệm 200 nghìn",
+      "expected": { "intent": "CLARIFICATION", "reason": "GOAL_MISSING" }
+    },
+    {
+      "id": "S05",
+      "transcript": "Mua cà phê 35k",
+      "expected": { "intent": "NOT_SAVING" }
+    },
+    {
+      "id": "S06",
+      "transcript": "Bỏ 100k vào quỹ du lịch và mua rau 30k",
+      "expected": { "intent": "CLARIFICATION", "reason": "MIXED" }
+    },
+    {
+      "id": "S07",
+      "transcript": "Tạo quỹ 0 đồng",
+      "expected": { "intent": "CLARIFICATION", "reason": "AMOUNT_INVALID" }
+    },
+    {
+      "id": "S08",
+      "transcript": "Bỏ 100k vào quỹ du lịch",
+      "goals": [
+        { "id": "g-travel-1", "name": "Du lịch" },
+        { "id": "g-travel-2", "name": "Du lịch" }
+      ],
+      "expected": { "intent": "CREATE_ALLOCATION", "amount_vnd": 100000, "goal_ids": ["g-travel-1", "g-travel-2"] }
+    },
+    {
+      "id": "S09",
+      "transcript": "Tháng này đã dành riêng bao nhiêu?",
+      "expected": { "intent": "QUERY_SAVING" }
+    },
+    {
+      "id": "S10",
+      "transcript": "Tham gia thử thách 30 ngày",
+      "expected": { "intent": "JOIN_CHALLENGE" }
+    },
+    {
+      "id": "S11",
+      "transcript": "Tôi muốn tiết kiệm 20 triệu đi Nhật trong 6 tháng",
+      "expected": { "intent": "CREATE_GOAL", "name": "Đi Nhật", "amount_vnd": 20000000, "deadline": "2027-06-03" }
+    },
+    {
+      "id": "S12",
+      "transcript": "Rút 500 nghìn từ quỹ dự phòng",
+      "expected": { "intent": "CREATE_RELEASE", "amount_vnd": 500000, "goal_ids": ["g-reserve"] }
+    },
+    {
+      "id": "S13",
+      "transcript": "bo 2,5 trieu vao quy du lich",
+      "expected": { "intent": "CREATE_ALLOCATION", "amount_vnd": 2500000, "goal_ids": ["g-travel"] }
+    },
+    {
+      "id": "S14",
+      "transcript": "Bỏ 1 triệu 2 vào quỹ mua xe",
+      "expected": { "intent": "CREATE_ALLOCATION", "amount_vnd": 1200000, "goal_ids": [] }
+    },
+    {
+      "id": "S15",
+      "transcript": "Rút 500k từ ATM",
+      "expected": { "intent": "NOT_SAVING" }
+    },
+    {
+      "id": "S16",
+      "transcript": "Tạm dừng thử thách cà phê",
+      "expected": { "intent": "PAUSE_CHALLENGE" }
+    },
+    {
+      "id": "S17",
+      "transcript": "Cho tôi thử thách tiết kiệm",
+      "expected": { "intent": "SUGGEST_CHALLENGE" }
+    },
+    {
+      "id": "S18",
+      "transcript": "Tôi còn bao lâu đủ tiền mua MacBook?",
+      "expected": { "intent": "QUERY_GOAL_FORECAST" }
+    },
+    {
+      "id": "S19",
+      "transcript": "Bỏ vào quỹ du lịch",
+      "expected": { "intent": "CLARIFICATION", "reason": "AMOUNT_MISSING" }
+    }
+  ]
+}

@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vocamoney.R
 import com.vocamoney.core.designsystem.DuoGlyph
@@ -39,13 +41,36 @@ import com.vocamoney.core.designsystem.Spacing
 import com.vocamoney.core.designsystem.StatusPill
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.core.designsystem.VocaType
+import com.vocamoney.core.designsystem.categoryGlyph
+import com.vocamoney.core.designsystem.categoryLabel
+import com.vocamoney.core.designsystem.formatVnd
+import com.vocamoney.domain.ledger.CategoryShare
+import com.vocamoney.domain.ledger.DashboardStats
+import com.vocamoney.domain.ledger.DayTotal
+import com.vocamoney.data.saving.GoalSummary
+import com.vocamoney.data.saving.SavingRepository
+import com.vocamoney.domain.saving.GoalLifecycle
+import com.vocamoney.feature.grow.GoalProgressBar
+import com.vocamoney.feature.grow.goalGlyph
+import com.vocamoney.feature.grow.sortGoals
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
- * S04/S11 in the Figma style. Totals of confirmed entries arrive in slice L5; until then the
- * hero shows 0đ, which is true because L0 cannot create entries, and says so.
+ * S04/S11 in the Figma style (slice L5). Only confirmed entries count; income is shown apart
+ * and transfers between own accounts are not spending (LED-04, LED-05).
  */
 @Composable
-fun DashboardScreen(onStartVoice: () -> Unit) {
+fun DashboardScreen(
+    stats: DashboardStats,
+    onStartVoice: () -> Unit,
+    goals: List<GoalSummary>? = null,
+    today: LocalDate = LocalDate.now(),
+    onOpenGrow: () -> Unit = {},
+    challenge: com.vocamoney.data.challenge.EnrollmentView? = null,
+    bankPendingCount: Int = 0,
+    onOpenBankInbox: () -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -72,8 +97,22 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
             }
             Spacer(Modifier.height(Spacing.s))
             Text(stringResource(R.string.dashboard_spent_label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.82f))
-            Text(stringResource(R.string.dashboard_zero_amount), style = VocaType.AmountXl)
-            StatusPill(stringResource(R.string.dashboard_empty), PillTone.Neutral)
+            Text(formatVnd(stats.monthExpense), style = VocaType.AmountXl)
+            if (stats.monthExpenseCount == 0) {
+                StatusPill(stringResource(R.string.dashboard_empty), PillTone.Neutral)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    StatusPill(stringResource(R.string.dashboard_count_this_month, stats.monthExpenseCount), PillTone.Success)
+                    StatusPill(stringResource(R.string.dashboard_today, formatVnd(stats.todayExpense)), PillTone.Neutral)
+                }
+            }
+            if (stats.monthIncome > 0) {
+                Text(
+                    stringResource(R.string.dashboard_income_line, formatVnd(stats.monthIncome), signedVnd(stats.monthNet)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.82f),
+                )
+            }
             Spacer(Modifier.height(Spacing.s))
             SayCard(onStartVoice)
         }
@@ -82,15 +121,11 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BankInboxCard()
-            GlassCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(DuoGlyph.PIE)
-                    Spacer(Modifier.size(12.dp))
-                    Text(stringResource(R.string.dashboard_by_category), style = MaterialTheme.typography.titleLarge)
-                }
-                Text(stringResource(R.string.dashboard_by_category_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
-            }
+            if (goals != null) GrowCard(goals, today, onOpenGrow, challenge)
+            // Only when something waits; one calm line, never a popup (BNK-08).
+            if (bankPendingCount > 0) BankInboxCard(bankPendingCount, onOpenBankInbox)
+            CategoryCard(stats.byCategory)
+            WeekCard(stats.lastSevenDays)
         }
     }
 }
@@ -135,14 +170,61 @@ private fun SayCard(onStartVoice: () -> Unit) {
     }
 }
 
-/** Amber card for the bank inbox (UF-08). It is optional and arrives in Sprint 3, and it says so. */
+/**
+ * One compact Tích lũy card (spec v2.1 §2): the top open goal, or one call to action when there is
+ * none. Real data or a truthful empty state, never a made-up figure.
+ */
 @Composable
-private fun BankInboxCard() {
+private fun GrowCard(goals: List<GoalSummary>, today: LocalDate, onOpenGrow: () -> Unit, challenge: com.vocamoney.data.challenge.EnrollmentView?) {
+    val top = sortGoals(goals.filter { it.goal.lifecycle != GoalLifecycle.ARCHIVED }).firstOrNull()
+    GlassCard(modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.dashboard_grow_open), onClick = onOpenGrow)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(top?.let { goalGlyph(it.goal.iconKey) } ?: DuoGlyph.WALLET)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.dashboard_grow_title), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.dashboard_grow_total, formatVnd(SavingRepository.totalEarmarked(goals))),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VocaColors.TextSecondary,
+                )
+            }
+            DuoIcon(DuoGlyph.CHEV, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+        if (top == null) {
+            Text(stringResource(R.string.dashboard_grow_empty), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+        } else {
+            val progress = SavingRepository.progress(top, today)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(top.goal.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${progress.percent}% · ${formatVnd(top.goal.targetDong)}", style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+            }
+            GoalProgressBar(progress)
+        }
+        // At most one challenge line, never a popup (spec §2).
+        challenge?.snapshot?.template?.let { t ->
+            Text(
+                stringResource(
+                    R.string.dashboard_challenge_line,
+                    stringResource(com.vocamoney.feature.grow.templateTitle(t)),
+                    stringResource(R.string.challenge_streak, challenge.evaluation.metDays, challenge.snapshot.durationDays, challenge.evaluation.currentStreak, challenge.evaluation.bestStreak),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = VocaColors.TextMuted,
+            )
+        }
+    }
+}
+
+/** Amber card for the bank inbox (UF-08), shown only while payments wait for review. */
+@Composable
+private fun BankInboxCard(count: Int, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
+            .clickable(role = Role.Button, onClick = onOpen)
             .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(VocaColors.Pending.copy(alpha = 0.14f), VocaColors.Pending.copy(alpha = 0.04f))))
             .border(1.dp, VocaColors.Pending.copy(alpha = 0.28f), shape)
             .padding(14.dp),
@@ -157,7 +239,105 @@ private fun BankInboxCard() {
         Spacer(Modifier.size(12.dp))
         Column {
             Text(stringResource(R.string.dashboard_bank_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.dashboard_bank_later), style = MaterialTheme.typography.bodyMedium, color = VocaColors.Pending)
+            Text(stringResource(R.string.dashboard_bank_pending, count), style = MaterialTheme.typography.bodyMedium, color = VocaColors.Pending)
+        }
+    }
+}
+
+private fun signedVnd(dong: Long): String = if (dong < 0) "−" + formatVnd(-dong) else "+" + formatVnd(dong)
+
+/** Spending by category this month as bars (S11). */
+@Composable
+private fun CategoryCard(shares: List<CategoryShare>) {
+    GlassCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(DuoGlyph.PIE)
+            Spacer(Modifier.size(12.dp))
+            Text(stringResource(R.string.dashboard_by_category), style = MaterialTheme.typography.titleLarge)
+        }
+        if (shares.isEmpty()) {
+            Text(stringResource(R.string.dashboard_by_category_empty), style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+        }
+        shares.forEach { share ->
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(categoryGlyph(share.categoryId), size = 32.dp)
+                    Spacer(Modifier.size(10.dp))
+                    Text(categoryLabel(share.categoryId), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("${share.percent}%", style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
+                    Spacer(Modifier.size(10.dp))
+                    Text(formatVnd(share.totalDong), style = MaterialTheme.typography.titleMedium)
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(VocaColors.Surface2),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(share.percent.coerceIn(1, 100) / 100f)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(VocaColors.BrandGreen),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val WeekdayVi = mapOf(
+    DayOfWeek.MONDAY to "T2", DayOfWeek.TUESDAY to "T3", DayOfWeek.WEDNESDAY to "T4", DayOfWeek.THURSDAY to "T5",
+    DayOfWeek.FRIDAY to "T6", DayOfWeek.SATURDAY to "T7", DayOfWeek.SUNDAY to "CN",
+)
+
+/** Spending per day for the last 7 days. The chart has one text description for screen readers. */
+@Composable
+private fun WeekCard(days: List<DayTotal>) {
+    if (days.isEmpty()) return
+    val max = days.maxOf { it.expenseDong }.coerceAtLeast(1)
+    val description = days.joinToString("; ") { "${WeekdayVi[it.date.dayOfWeek]} ${formatVnd(it.expenseDong)}" }
+    GlassCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(DuoGlyph.CHART)
+            Spacer(Modifier.size(12.dp))
+            Text(stringResource(R.string.dashboard_week), style = MaterialTheme.typography.titleLarge)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+                .semantics { contentDescription = description },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            days.forEachIndexed { index, day ->
+                val isToday = index == days.lastIndex
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
+                ) {
+                    val fraction = day.expenseDong.toFloat() / max.toFloat()
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.62f)
+                            .height((96 * fraction).coerceAtLeast(3f).dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (isToday) VocaColors.BrandGreen else VocaColors.BrandGreen.copy(alpha = 0.35f)),
+                    )
+                    Text(
+                        WeekdayVi.getValue(day.date.dayOfWeek),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isToday) VocaColors.TextPrimary else VocaColors.TextMuted,
+                    )
+                }
+            }
         }
     }
 }
