@@ -19,6 +19,9 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE voice_session_id = :sessionId ORDER BY created_at_utc, id")
     suspend fun getBySession(sessionId: String): List<LedgerEntryEntity>
 
+    @Query("DELETE FROM ledger_entries")
+    suspend fun deleteAll()
+
     @Update
     suspend fun update(entry: LedgerEntryEntity)
 

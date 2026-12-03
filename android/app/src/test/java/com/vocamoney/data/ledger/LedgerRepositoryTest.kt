@@ -33,6 +33,7 @@ class LedgerRepositoryTest {
     private lateinit var db: VocaMoneyDatabase
     private lateinit var repository: LedgerRepository
     private var ids = 0
+    private var now = NOW
 
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -40,7 +41,7 @@ class LedgerRepositoryTest {
             .addCallback(SeedCallback)
             .allowMainThreadQueries()
             .build()
-        repository = LedgerRepository(db, clock = { NOW }, newId = { "id-${++ids}" })
+        repository = LedgerRepository(db, clock = { now }, newId = { "id-${++ids}" })
     }
 
     @After fun tearDown() = db.close()
@@ -145,6 +146,41 @@ class LedgerRepositoryTest {
         assertEquals("Mua cà phê 35k", detail.transcript)
         assertEquals(EntrySource.VOICE, detail.line.source)
         assertEquals(1, detail.changes.size)
+    }
+
+    @Test fun sentencesAreClearedAfterThirtyDaysButEntriesStay() = runTest {
+        repository.save(request("k1", item("Cà phê", 35_000, "FOOD_COFFEE")))
+        now = NOW + 29L * 86_400_000
+        assertEquals(0, repository.clearExpiredTranscripts())
+        now = NOW + 30L * 86_400_000
+        assertEquals(1, repository.clearExpiredTranscripts())
+        assertNull(db.voiceSessionDao().findByIdempotencyKey("k1")!!.transcript)
+        assertEquals(1, repository.observeHistory().first().size)
+    }
+
+    @Test fun clearAllSentencesKeepsEntries() = runTest {
+        repository.save(request("k1", item("Cà phê", 35_000, "FOOD_COFFEE")))
+        repository.save(request("k2", item("Rau", 30_000, "FOOD_GROCERIES")))
+        assertEquals(2, repository.clearAllTranscripts())
+        assertEquals(2, repository.observeHistory().first().size)
+    }
+
+    @Test fun deleteAllRemovesEverythingButCategories() = runTest {
+        val id = repository.save(request("k1", item("Cà phê", 35_000, "FOOD_COFFEE"))).entryIds.single()
+        repository.deleteAllData()
+        assertNull(db.ledgerDao().getById(id))
+        assertNull(db.voiceSessionDao().findByIdempotencyKey("k1"))
+        assertTrue(db.auditDao().getForEntity(id).isEmpty())
+        assertEquals(11, db.categoryDao().getAll().size)
+    }
+
+    @Test fun exportHasOneRowPerConfirmedEntry() = runTest {
+        repository.save(request("k1", item("Rau", 30_000, "FOOD_GROCERIES"), item("Thịt", 90_000, "FOOD_GROCERIES")))
+        val deleted = repository.save(request("k2", item("Cà phê", 35_000, "FOOD_COFFEE"))).entryIds
+        repository.delete(deleted)
+        val export = repository.exportCsv(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+        assertEquals(2, export.count)
+        assertEquals(3, export.csv.trim().lines().size)
     }
 
     private fun item(description: String, amount: Long, category: String, type: EntryType = EntryType.EXPENSE) =

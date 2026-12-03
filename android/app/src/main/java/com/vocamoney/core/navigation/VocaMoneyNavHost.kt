@@ -54,7 +54,7 @@ import com.vocamoney.feature.history.EntryDetailRoute
 import com.vocamoney.feature.history.EntryDetailViewModel
 import com.vocamoney.feature.history.HistoryScreen
 import kotlinx.coroutines.launch
-import com.vocamoney.feature.settings.SettingsScreen
+import com.vocamoney.feature.settings.SettingsRoute
 import com.vocamoney.domain.ledger.DashboardStats
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.feature.voice.VoiceRoute
@@ -85,7 +85,7 @@ private const val ENTRY_ROUTE = "entry"
 private const val ENTRY_ARG = "entryId"
 
 @Composable
-fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
+fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () -> Unit = {}) {
     val navController = rememberNavController()
     // Confirmed entries feed both the history list and the month total. Null until the first read.
     val historyFlow = remember { app.ledgerRepository.observeHistory() }
@@ -143,7 +143,9 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
                     val voiceViewModel: VoiceViewModel = viewModel(factory = VoiceViewModel.factory(app))
                     VoiceRoute(viewModel = voiceViewModel, onOpenHistory = openHistory)
                 }
-                composable(TopLevelDestination.SETTINGS.route) { SettingsScreen(categoryCount = categoryCount) }
+                composable(TopLevelDestination.SETTINGS.route) {
+                    SettingsRoute(app = app, categoryCount = categoryCount, onReplayIntro = onReplayIntro)
+                }
             }
         }
     }

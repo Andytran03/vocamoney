@@ -134,4 +134,40 @@
     <string name="settings_privacy_note">Dữ liệu chỉ lưu trên máy này. Ứng dụng không lưu âm thanh ghi âm.</string>
 
     <string name="coming_in_slice">Sẽ có ở bản tiếp theo.</string>
+    <string name="settings_transcript_retention">Câu gốc giữ 30 ngày</string>
+    <string name="settings_transcript_retention_note">Sau 30 ngày câu bạn nói hoặc gõ tự xóa; khoản đã ghi vẫn còn.</string>
+    <string name="settings_export">Xuất dữ liệu (CSV)</string>
+    <string name="settings_export_note">Lưu bản sao các khoản đã ghi vào nơi bạn chọn.</string>
+    <string name="settings_clear_transcripts">Xóa các câu gốc đã lưu</string>
+    <string name="settings_clear_transcripts_note">Giữ các khoản, chỉ xóa câu nói và câu gõ.</string>
+    <string name="settings_delete_all">Xóa toàn bộ dữ liệu</string>
+    <string name="settings_delete_all_note">Xóa mọi khoản, câu gốc và nhật ký. Không hoàn tác được.</string>
+    <string name="settings_delete_all_title">Xóa toàn bộ dữ liệu?</string>
+    <string name="settings_delete_all_body">Mọi khoản đã ghi, câu gốc và nhật ký thay đổi trên máy này sẽ bị xóa và không khôi phục được. Bạn có thể xuất CSV trước.</string>
+    <string name="settings_delete_all_confirm">Xóa hết</string>
+    <string name="settings_cancel">Hủy</string>
+    <string name="settings_replay_intro">Xem lại phần giới thiệu</string>
+    <string name="settings_exported">Đã xuất %1$d khoản.</string>
+    <string name="settings_transcripts_cleared">Đã xóa %1$d câu gốc.</string>
+    <string name="settings_all_deleted">Đã xóa toàn bộ dữ liệu.</string>
+    <string name="settings_action_failed">Chưa làm được. Hãy thử lại.</string>
+    <string name="settings_later_note">Thông báo ngân hàng và quản lý danh mục có ở bản tiếp theo.</string>
+
+    <string name="onboarding_skip">Bỏ qua</string>
+    <string name="onboarding_next">Tiếp</string>
+    <string name="onboarding_back">Quay lại</string>
+    <string name="onboarding_start">Bắt đầu</string>
+    <string name="onboarding_page">Trang %1$d trên %2$d</string>
+    <string name="onboarding_1_title">Nói một câu, ghi một khoản</string>
+    <string name="onboarding_1_body">Nhấn mic và nói như bình thường. VocaMoney hiểu số tiền và danh mục.</string>
+    <string name="onboarding_1_example">“Mua cà phê 35k”</string>
+    <string name="onboarding_1_result">→ Cà phê · 35.000 ₫</string>
+    <string name="onboarding_2_title">Bạn luôn xem trước khi lưu</string>
+    <string name="onboarding_2_body">Không có khoản nào tự lưu. Bạn sửa được số tiền, danh mục, và hoàn tác ngay sau khi lưu.</string>
+    <string name="onboarding_3_title">Dữ liệu của bạn ở trên máy này</string>
+    <string name="onboarding_3_body">Micro chỉ dùng khi bạn nhấn nút, và chỉ xin quyền lúc đó.</string>
+    <string name="onboarding_privacy_local">Sổ chi tiêu lưu trên máy, không sao lưu lên mạng</string>
+    <string name="onboarding_privacy_audio">Không bao giờ lưu âm thanh ghi âm</string>
+    <string name="onboarding_privacy_transcript">Câu gốc tự xóa sau 30 ngày</string>
+    <string name="onboarding_privacy_delete">Xuất hoặc xóa toàn bộ dữ liệu bất cứ lúc nào trong Cài đặt</string>
 </resources>

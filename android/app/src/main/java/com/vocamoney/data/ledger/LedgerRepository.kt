@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.vocamoney.data.local.VocaMoneyDatabase
 import com.vocamoney.data.local.entity.LedgerEntryEntity
 import com.vocamoney.data.local.entity.VoiceSessionEntity
+import com.vocamoney.domain.ledger.CsvExport
 import com.vocamoney.domain.ledger.HistoryLine
 import com.vocamoney.domain.model.AmountVnd
 import com.vocamoney.domain.model.EntrySource
@@ -19,8 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
+import java.time.ZoneId
 import java.util.UUID
 
 /** One confirmed row from the preview. */
@@ -89,7 +92,7 @@ class LedgerRepository(
                         errorCode = null,
                         linkedBankTransactionId = null,
                         idempotencyKey = request.idempotencyKey,
-                        retentionExpiresAt = null,
+                        retentionExpiresAt = now + TRANSCRIPT_RETENTION_MILLIS,
                     ),
                 )
                 val batchId = if (request.items.size > 1) newId() else null
@@ -179,6 +182,28 @@ class LedgerRepository(
         changed.map { it.entityId }
     }
 
+    /** Clears sentences older than the retention period. Called when the app starts (L6). */
+    suspend fun clearExpiredTranscripts(): Int = db.voiceSessionDao().clearExpiredTranscripts(clock())
+
+    /** "Xóa các câu gốc": entries stay, the spoken or typed sentences go. */
+    suspend fun clearAllTranscripts(): Int = db.voiceSessionDao().clearAllTranscripts(clock())
+
+    /** "Xóa toàn bộ dữ liệu": every entry, sentence and log row. Categories stay (they are the app's). */
+    suspend fun deleteAllData() {
+        db.withTransaction {
+            db.ledgerDao().deleteAll()
+            db.auditDao().deleteAll()
+            db.voiceSessionDao().deleteAll()
+        }
+        _lastDeletion.value = null
+    }
+
+    /** CSV of confirmed entries for the user's own records. */
+    suspend fun exportCsv(zone: ZoneId): ExportResult {
+        val lines = observeHistory().first()
+        return ExportResult(CsvExport.build(lines, zone), lines.size)
+    }
+
     /** One entry with where it came from (LED-06) and its change log. */
     fun observeEntry(id: String): Flow<EntryDetail?> = combine(
         db.ledgerDao().observeById(id),
@@ -214,6 +239,9 @@ class LedgerRepository(
 
     private companion object {
         const val MAX_ITEMS = 10
+
+        /** 30 days, then the sentence text is cleared; the entry itself stays. */
+        const val TRANSCRIPT_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
 
         fun describe(entry: LedgerEntryEntity): String = "${entry.description}, ${formatDong(entry.amountVnd)}"
 
@@ -259,6 +287,8 @@ class LedgerRepository(
         )
     }
 }
+
+data class ExportResult(val csv: String, val count: Int)
 
 data class AuditLine(val action: AuditAction, val summary: String, val atUtc: Long)
 

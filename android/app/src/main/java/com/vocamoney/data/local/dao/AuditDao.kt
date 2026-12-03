@@ -15,6 +15,9 @@ interface AuditDao {
     @Query("SELECT * FROM audit_events WHERE entity_id = :entityId ORDER BY created_at_utc, rowid")
     fun observeForEntity(entityId: String): Flow<List<AuditEventEntity>>
 
+    @Query("DELETE FROM audit_events")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM audit_events WHERE entity_id = :entityId ORDER BY created_at_utc, rowid")
     suspend fun getForEntity(entityId: String): List<AuditEventEntity>
 }

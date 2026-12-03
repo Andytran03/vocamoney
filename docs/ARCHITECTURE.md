@@ -1,6 +1,6 @@
 # Kiến trúc VocaMoney
 
-Tài liệu này mô tả khung dự án sau lát **L1** (ghi một khoản chi). Mỗi lát sau cập nhật lại khi thêm thành phần mới. Nguồn yêu cầu: [PRD](PRD.md) §0, §8, §10.
+Tài liệu này mô tả app sau các lát **L1–L6**: ghi chi tiêu bằng câu nói hoặc gõ, xem trước, lưu, sửa/xóa/hoàn tác, tổng quan, onboarding và quyền riêng tư. Mỗi lát sau cập nhật lại khi thêm thành phần mới. Nguồn yêu cầu: [PRD](PRD.md) §0, §8, §10.
 
 ## Tổng quan
 
@@ -48,13 +48,29 @@ Mic (giả lập, chỉ debug) hoặc ô gõ câu
 
 Nguồn của mỗi khoản được lưu lại: `source = VOICE` khi nói (kể cả giả lập), `MANUAL` khi gõ; `recognizer_provider` là `simulated-debug` hoặc `typed`.
 
-## Dữ liệu (schema Room v1)
+## Sửa, xóa, hoàn tác (L4)
+
+- Nhấn một dòng ở Lịch sử để mở chi tiết: nguồn (giọng nói/gõ), câu gốc, sửa mô tả/số tiền/danh mục/thanh toán, xóa.
+- Xóa là xóa mềm (`status = DELETED`): khoản rời Lịch sử và tổng, Lịch sử hiện "Đã xóa · Hoàn tác". Màn "Đã lưu" cũng có Hoàn tác.
+- Bảng `audit_events` (schema v2) ghi CREATE/UPDATE/DELETE/RESTORE với ảnh chụp các trường tiền, không chứa câu gốc.
+
+## Tổng quan (L5)
+
+`DashboardStats` (domain) tính chi hôm nay, chi/thu tháng, chi theo danh mục và 7 ngày gần nhất từ các khoản đã xác nhận. Chuyển khoản nội bộ không tính là chi.
+
+## Onboarding và quyền riêng tư (L6)
+
+- 3 trang giới thiệu lần đầu mở app (không xin quyền nào ở đây). Xem lại được trong Cài đặt.
+- Câu gốc giữ 30 ngày (`retention_expires_at`), xóa khi app khởi động. Cài đặt có: xuất CSV (người dùng chọn nơi lưu, không cần quyền bộ nhớ), xóa các câu gốc, xóa toàn bộ dữ liệu (có hỏi lại). Xem [PRIVACY.md](PRIVACY.md).
+
+## Dữ liệu (schema Room v2)
 
 | Bảng | Ghi chú |
 |---|---|
 | `categories` | 11 danh mục hệ thống seed khi tạo DB (§8). ID ổn định như `FOOD_COFFEE` |
 | `voice_sessions` | Một lần bấm mic. `idempotency_key` UNIQUE để thử lại không lưu trùng (BR-04). Không lưu audio |
 | `ledger_entries` | Nguồn sự thật tài chính. FK tới `voice_sessions` và `categories` |
+| `audit_events` | Từ v2 (L4). Nhật ký thay đổi, chỉ thêm, không chứa câu gốc |
 
 Quy ước:
 - Tiền: `Long` đơn vị đồng, không bao giờ dùng `Float`/`Double`. `AmountVnd.of()` trả `null` cho số ≤ 0 hoặc quá 100 tỷ (BR-13).
@@ -62,7 +78,7 @@ Quy ước:
 - Enum lưu dạng TEXT theo tên.
 - Schema được Room xuất ra `android/app/schemas/` khi build và **phải được commit** (CI báo lỗi nếu thiếu hoặc khác). L1 không đổi schema. Từ v2 trở đi mọi thay đổi schema cần migration và test migration.
 
-Các bảng `bank_transactions`, `bank_entry_allocations`, `processed_notifications` (L7, L8), `audit_events` (L4), `user_rules` (P1) chưa có.
+Các bảng `bank_transactions`, `bank_entry_allocations`, `processed_notifications` (L7, L8) và `user_rules` (P1) chưa có. `MigrationTest` dựng DB v1 thật từ `1.json` rồi mở bằng phiên bản mới nhất để kiểm tra migration.
 
 ## Riêng tư và bảo mật
 
