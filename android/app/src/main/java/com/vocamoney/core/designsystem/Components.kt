@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +33,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -181,9 +179,15 @@ fun StatusPill(text: String, tone: PillTone, modifier: Modifier = Modifier) {
     }
 }
 
-/** Round icon in a glass ring, used for category and settings icons. */
+/** Round duotone icon in a glass ring, used for category and settings icons. */
 @Composable
-fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp, tint: Color = VocaColors.BrandGreen) {
+fun IconBadge(
+    glyph: DuoGlyph,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    color: Color = VocaColors.TextPrimary,
+    accent: Color = VocaColors.BrandGreen,
+) {
     Box(
         modifier = modifier
             .size(size)
@@ -192,7 +196,7 @@ fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp
             .border(1.dp, VocaColors.BorderSubtle, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.45f))
+        DuoIcon(glyph, contentDescription = null, color = color, accent = accent, modifier = Modifier.size(size * 0.5f))
     }
 }
 
@@ -202,7 +206,7 @@ fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp
  */
 @Composable
 fun MicButton(
-    icon: ImageVector,
+    glyph: DuoGlyph,
     contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -229,14 +233,15 @@ fun MicButton(
                 .semantics { this.contentDescription = contentDescription },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(40.dp))
+            // On neon green both tones go dark, so the fill reads as a soft shade of the outline.
+            DuoIcon(glyph, contentDescription = null, color = tint, accent = tint, modifier = Modifier.size(44.dp))
         }
     }
 }
 
 /** Empty state: a glowing halo with an icon in the middle (S08b). */
 @Composable
-fun EmptyHalo(icon: ImageVector, modifier: Modifier = Modifier) {
+fun EmptyHalo(glyph: DuoGlyph, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(128.dp)
@@ -246,7 +251,7 @@ fun EmptyHalo(icon: ImageVector, modifier: Modifier = Modifier) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        IconBadge(icon, size = 72.dp)
+        IconBadge(glyph, size = 72.dp)
     }
 }
 
@@ -266,7 +271,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 /** One row in a glass list (S10): icon, title, subtitle and an optional trailing slot. */
 @Composable
 fun ListRow(
-    icon: ImageVector,
+    glyph: DuoGlyph,
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,
@@ -281,7 +286,7 @@ fun ListRow(
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(icon)
+        IconBadge(glyph)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)

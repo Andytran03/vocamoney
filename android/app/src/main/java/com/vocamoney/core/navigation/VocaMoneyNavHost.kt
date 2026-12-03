@@ -16,12 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +38,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vocamoney.R
+import com.vocamoney.core.designsystem.DuoGlyph
+import com.vocamoney.core.designsystem.DuoIcon
 import com.vocamoney.core.designsystem.GlowBackground
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
@@ -56,12 +51,12 @@ import com.vocamoney.feature.voice.VoiceScreen
 enum class TopLevelDestination(
     val route: String,
     @StringRes val labelRes: Int,
-    val icon: ImageVector,
+    val glyph: DuoGlyph,
 ) {
-    DASHBOARD("dashboard", R.string.tab_dashboard, Icons.Rounded.Home),
-    HISTORY("history", R.string.tab_history, Icons.Rounded.History),
-    VOICE("voice", R.string.tab_voice, Icons.Rounded.Mic),
-    SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune),
+    DASHBOARD("dashboard", R.string.tab_dashboard, DuoGlyph.HOME),
+    HISTORY("history", R.string.tab_history, DuoGlyph.HISTORY),
+    VOICE("voice", R.string.tab_voice, DuoGlyph.MIC),
+    SETTINGS("settings", R.string.tab_settings, DuoGlyph.SETTINGS),
 }
 
 private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
@@ -145,10 +140,13 @@ private fun PillBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = destination.icon,
+                val tone = if (selected) VocaColors.OnGreen else VocaColors.TextSecondary
+                DuoIcon(
+                    glyph = destination.glyph,
                     contentDescription = null,
-                    tint = if (selected) VocaColors.OnGreen else VocaColors.TextSecondary,
+                    color = tone,
+                    // The selected tab sits on neon green, so its soft fill turns dark too.
+                    accent = if (selected) VocaColors.OnGreen else VocaColors.BrandGreen,
                     modifier = Modifier.size(22.dp),
                 )
                 if (selected) {

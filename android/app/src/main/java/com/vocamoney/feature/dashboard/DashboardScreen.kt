@@ -18,13 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.PieChart
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.vocamoney.R
+import com.vocamoney.core.designsystem.DuoGlyph
+import com.vocamoney.core.designsystem.DuoIcon
 import com.vocamoney.core.designsystem.GlassCard
 import com.vocamoney.core.designsystem.HeroHeader
 import com.vocamoney.core.designsystem.IconBadge
@@ -67,7 +62,7 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
                         .border(1.dp, VocaColors.BrandGreen.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Person, contentDescription = null, tint = VocaColors.BrandGreen, modifier = Modifier.size(20.dp))
+                    DuoIcon(DuoGlyph.USER, contentDescription = null, color = VocaColors.TextPrimary, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.size(12.dp))
                 Column {
@@ -90,7 +85,7 @@ fun DashboardScreen(onStartVoice: () -> Unit) {
             BankInboxCard()
             GlassCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Outlined.PieChart)
+                    IconBadge(DuoGlyph.PIE)
                     Spacer(Modifier.size(12.dp))
                     Text(stringResource(R.string.dashboard_by_category), style = MaterialTheme.typography.titleLarge)
                 }
@@ -127,7 +122,7 @@ private fun SayCard(onStartVoice: () -> Unit) {
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(VocaColors.GreenDeep),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Mic, contentDescription = null, tint = VocaColors.BrandGreen, modifier = Modifier.size(20.dp))
+                DuoIcon(DuoGlyph.MIC, contentDescription = null, color = VocaColors.BrandGreen, modifier = Modifier.size(22.dp))
             }
             Text(
                 stringResource(R.string.dashboard_tap_to_speak),
@@ -135,7 +130,7 @@ private fun SayCard(onStartVoice: () -> Unit) {
                 color = Color(0xFF0B0F0D),
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF0B0F0D))
+            DuoIcon(DuoGlyph.CHEV, contentDescription = null, color = Color(0xFF0B0F0D), accent = VocaColors.GreenDeep, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -157,7 +152,7 @@ private fun BankInboxCard() {
             modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Inbox, contentDescription = null, tint = VocaColors.Pending, modifier = Modifier.size(20.dp))
+            DuoIcon(DuoGlyph.INBOX, contentDescription = null, color = VocaColors.Pending, accent = VocaColors.Pending, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.size(12.dp))
         Column {
