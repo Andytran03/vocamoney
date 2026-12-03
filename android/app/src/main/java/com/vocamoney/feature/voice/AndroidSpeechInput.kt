@@ -23,11 +23,11 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
     override val providerName: String = PROVIDER
     override val isSimulated: Boolean = false
 
-    override suspend fun listen(): SpeechResult = withContext(Dispatchers.Main) {
+    override suspend fun listen(): SpeechResult = withContext<SpeechResult>(Dispatchers.Main) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             return@withContext SpeechResult.Failed(SpeechErrorCode.UNAVAILABLE)
         }
-        suspendCancellableCoroutine { continuation ->
+        suspendCancellableCoroutine<SpeechResult> { continuation ->
             val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
             var finished = false
 
