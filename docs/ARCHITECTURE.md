@@ -1,11 +1,11 @@
 # Kiến trúc VocaMoney
 
-Tài liệu này mô tả khung dự án sau lát **L0**. Mỗi lát sau cập nhật lại khi thêm thành phần mới. Nguồn yêu cầu: [PRD](PRD.md) §0, §8, §10.
+Tài liệu này mô tả khung dự án sau lát **L1** (ghi một khoản chi). Mỗi lát sau cập nhật lại khi thêm thành phần mới. Nguồn yêu cầu: [PRD](PRD.md) §0, §8, §10.
 
 ## Tổng quan
 
 - Android native: Kotlin, Jetpack Compose, Material 3. `minSdk 26`, `targetSdk 35`.
-- MVVM + use-case + repository, trạng thái UI một chiều. Trong L0 mới có lớp dữ liệu và giao diện khung.
+- MVVM + repository, trạng thái UI một chiều. L1 tạo mẫu đầu tiên: `VoiceViewModel` (StateFlow) + `LedgerRepository`.
 - Dữ liệu lưu trên máy bằng Room. Không có backend trong P0; proxy cho LLM cloud chỉ thêm từ Sprint 2 khi cần.
 - DI thủ công qua `VocaMoneyApp` (một `database` dùng chung). Đổi sang Hilt khi số binding đủ lớn.
 
@@ -26,6 +26,28 @@ android/
 | `data/local` | Room: entity, DAO, `VocaMoneyDatabase`, seed danh mục |
 | `feature/*` | Màn hình theo tab. Trong L0 các màn hình chỉ báo "Sẽ có ở bản tiếp theo", không giả vờ có chức năng |
 
+## Luồng L1: câu nói → lịch sử
+
+```text
+Mic (giả lập, chỉ debug) hoặc ô gõ câu
+  → RuleBasedIntentParser (domain, thuần Kotlin, chạy trên máy)
+  → Draft | NeedClarification | Deferred | Unknown
+  → Màn xem trước: sửa mô tả, số tiền, danh mục, thanh toán; bỏ bớt khoản
+  → "Lưu": LedgerRepository.save() trong một transaction Room
+  → Lịch sử (nhóm theo ngày) và tổng chi tháng ở Tổng quan
+```
+
+| Thành phần | Vị trí | Ghi chú |
+|---|---|---|
+| `AmountExtractor` | `domain/parser` | "35k", "35 nghìn", "35.000đ", "1tr5", "ba mươi lăm ngàn", "hai triệu rưỡi". Số không đơn vị dưới 1.000 ("cà phê 35") bị coi là chưa rõ, không đoán (BR-02) |
+| `CategoryMatcher` | `domain/parser` | Từ khóa → ID danh mục hệ thống. Không khớp thì `UNCATEGORIZED` và màn xem trước nhắc chọn lại. Gõ không dấu chỉ dùng khi cả câu không dấu |
+| `RuleBasedIntentParser` | `domain/parser` | Chia nhiều khoản theo số tiền, nhận "tiền mặt"/"chuyển khoản", "sáng nay"/"hôm qua". Câu sửa khoản (L4) và ghép ngân hàng (L8) trả về `Deferred`, không ghi gì |
+| `EditableItem`, `DraftTotals` | `domain/ledger` | Kiểm tra từng ô trên màn xem trước; tổng chỉ hiện khi mọi ô hợp lệ |
+| `LedgerRepository` | `app/data/ledger` | Ghi `voice_sessions` + `ledger_entries` trong một transaction. Khóa idempotency tạo khi có bản nháp, nên bấm Lưu hai lần chỉ ghi một lần (LED-01, LED-02) |
+| `SpeechInput` | `app/feature/voice` | Bản debug: `SimulatedSpeechInput` (source set `debug/`, bản release không chứa). Bản release: `null`, mic khóa, dùng ô gõ câu. Nhận giọng nói thật ở L3 |
+
+Nguồn của mỗi khoản được lưu lại: `source = VOICE` khi nói (kể cả giả lập), `MANUAL` khi gõ; `recognizer_provider` là `simulated-debug` hoặc `typed`.
+
 ## Dữ liệu (schema Room v1)
 
 | Bảng | Ghi chú |
@@ -38,7 +60,7 @@ Quy ước:
 - Tiền: `Long` đơn vị đồng, không bao giờ dùng `Float`/`Double`. `AmountVnd.of()` trả `null` cho số ≤ 0 hoặc quá 100 tỷ (BR-13).
 - Thời gian: epoch millis UTC. Chỉ đổi sang giờ địa phương (`Asia/Ho_Chi_Minh`) khi hiển thị hoặc khi hiểu "hôm qua", "sáng nay".
 - Enum lưu dạng TEXT theo tên.
-- Schema được Room xuất ra `android/app/schemas/` khi build. Từ v2 trở đi mọi thay đổi schema cần migration và test migration.
+- Schema được Room xuất ra `android/app/schemas/` khi build và **phải được commit** (CI báo lỗi nếu thiếu hoặc khác). L1 không đổi schema. Từ v2 trở đi mọi thay đổi schema cần migration và test migration.
 
 Các bảng `bank_transactions`, `bank_entry_allocations`, `processed_notifications` (L7, L8), `audit_events` (L4), `user_rules` (P1) chưa có.
 
