@@ -69,7 +69,16 @@ sealed interface VoiceUiState {
     /** PERMISSION_DENIED: the typed sentence still works (VOI-07). */
     data object PermissionDenied : VoiceUiState
 
-    data class Saved(val count: Int, val totalDong: Long, val type: EntryType, val alreadySaved: Boolean) : VoiceUiState
+    data class Saved(
+        val count: Int,
+        val totalDong: Long,
+        val type: EntryType,
+        val alreadySaved: Boolean,
+        val entryIds: List<String> = emptyList(),
+    ) : VoiceUiState
+
+    /** The last save was undone; the entries are soft-deleted with an audit event (UF-01 Undo). */
+    data class Undone(val count: Int) : VoiceUiState
 }
 
 class VoiceViewModel(
@@ -184,6 +193,7 @@ class VoiceViewModel(
                     totalDong = items.sumOf { it.amount.dong },
                     type = items.first().type,
                     alreadySaved = outcome is SaveOutcome.AlreadySaved,
+                    entryIds = outcome.entryIds,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -202,6 +212,25 @@ class VoiceViewModel(
         _state.value = VoiceUiState.Idle
     }
 
+    fun onUndoSave() {
+        val saved = _state.value as? VoiceUiState.Saved ?: return
+        if (saved.alreadySaved || saved.entryIds.isEmpty()) return
+        work = viewModelScope.launch {
+            val removed = try {
+                repository.delete(saved.entryIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+            if (removed.isNotEmpty()) {
+                // The history banner would offer a second undo for the same thing; this screen already says it.
+                repository.dismissLastDeletion()
+                _state.value = VoiceUiState.Undone(removed.size)
+            }
+        }
+    }
+
     /** "Ghi thêm" goes straight back to ready (VOI-09). */
     fun onRecordAnother() {
         _state.value = VoiceUiState.Idle
@@ -209,7 +238,7 @@ class VoiceViewModel(
 
     private fun isRestartable(state: VoiceUiState) = state is VoiceUiState.Clarify || state is VoiceUiState.Deferred ||
         state is VoiceUiState.NotUnderstood || state is VoiceUiState.AsrFailed || state is VoiceUiState.Saved ||
-        state is VoiceUiState.PermissionDenied
+        state is VoiceUiState.PermissionDenied || state is VoiceUiState.Undone
 
     private fun updatePreview(transform: (VoiceUiState.Preview) -> VoiceUiState.Preview) {
         _state.update { current -> if (current is VoiceUiState.Preview && !current.saving) transform(current) else current }

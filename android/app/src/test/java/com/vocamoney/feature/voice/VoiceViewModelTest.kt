@@ -74,6 +74,18 @@ class VoiceViewModelTest {
         assertEquals(VoiceUiState.Idle, vm.state.value)
     }
 
+    @Test fun undoAfterSaveRemovesTheEntries() {
+        val vm = viewModel()
+        vm.onTypedSubmit("Mua rau 30k và thịt 90k")
+        await { vm.state.first { it is VoiceUiState.Preview } }
+        vm.onSave()
+        await { vm.state.first { it is VoiceUiState.Saved } }
+        vm.onUndoSave()
+        val undone = await { vm.state.first { it is VoiceUiState.Undone } } as VoiceUiState.Undone
+        assertEquals(2, undone.count)
+        assertTrue(await { repository.observeHistory().first() }.isEmpty())
+    }
+
     @Test fun editedAmountIsWhatGetsSaved() {
         val vm = viewModel()
         vm.onTypedSubmit("Mua cà phê 35k")

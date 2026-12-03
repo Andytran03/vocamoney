@@ -12,6 +12,9 @@ interface VoiceSessionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(session: VoiceSessionEntity)
 
+    @Query("SELECT * FROM voice_sessions WHERE id = :id")
+    suspend fun getById(id: String): VoiceSessionEntity?
+
     @Query("SELECT * FROM voice_sessions WHERE idempotency_key = :key LIMIT 1")
     suspend fun findByIdempotencyKey(key: String): VoiceSessionEntity?
 }

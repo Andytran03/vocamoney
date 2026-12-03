@@ -7,24 +7,30 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.vocamoney.data.local.dao.AuditDao
 import com.vocamoney.data.local.dao.CategoryDao
 import com.vocamoney.data.local.dao.LedgerDao
 import com.vocamoney.data.local.dao.VoiceSessionDao
+import com.vocamoney.data.local.entity.AuditEventEntity
 import com.vocamoney.data.local.entity.CategoryEntity
 import com.vocamoney.data.local.entity.LedgerEntryEntity
 import com.vocamoney.data.local.entity.VoiceSessionEntity
 import com.vocamoney.domain.model.CategorySeed
 
-/** Schema v1 (slice L0): ledger entries, voice sessions and categories. */
+/**
+ * v1 (L0): ledger entries, voice sessions, categories. v2 (L4): audit events.
+ * Every version's schema JSON is committed under app/schemas and has a migration test.
+ */
 @Database(
-    entities = [LedgerEntryEntity::class, VoiceSessionEntity::class, CategoryEntity::class],
-    version = 1,
+    entities = [LedgerEntryEntity::class, VoiceSessionEntity::class, CategoryEntity::class, AuditEventEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class VocaMoneyDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun ledgerDao(): LedgerDao
     abstract fun voiceSessionDao(): VoiceSessionDao
+    abstract fun auditDao(): AuditDao
 
     companion object {
         const val NAME = "vocamoney.db"
@@ -32,6 +38,7 @@ abstract class VocaMoneyDatabase : RoomDatabase() {
         fun build(context: Context): VocaMoneyDatabase =
             Room.databaseBuilder(context, VocaMoneyDatabase::class.java, NAME)
                 .addCallback(SeedCallback)
+                .addMigrations(*ALL_MIGRATIONS)
                 .build()
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -47,7 +50,10 @@ import com.vocamoney.core.designsystem.DuoIcon
 import com.vocamoney.core.designsystem.GlowBackground
 import com.vocamoney.core.designsystem.VocaColors
 import com.vocamoney.feature.dashboard.DashboardScreen
+import com.vocamoney.feature.history.EntryDetailRoute
+import com.vocamoney.feature.history.EntryDetailViewModel
 import com.vocamoney.feature.history.HistoryScreen
+import kotlinx.coroutines.launch
 import com.vocamoney.feature.settings.SettingsScreen
 import com.vocamoney.domain.ledger.HistoryGrouping
 import com.vocamoney.domain.parser.ParseContext
@@ -75,12 +81,17 @@ private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
     }
 }
 
+private const val ENTRY_ROUTE = "entry"
+private const val ENTRY_ARG = "entryId"
+
 @Composable
 fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
     val navController = rememberNavController()
     // Confirmed entries feed both the history list and the month total. Null until the first read.
     val historyFlow = remember { app.ledgerRepository.observeHistory() }
     val history by historyFlow.collectAsStateWithLifecycle(initialValue = null)
+    val lastDeletion by app.ledgerRepository.lastDeletion.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val monthExpenses = remember(history) {
         HistoryGrouping.expensesInMonth(history.orEmpty(), System.currentTimeMillis(), ZoneId.of(ParseContext.DEFAULT_ZONE))
     }
@@ -114,7 +125,24 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int) {
                         onStartVoice = openVoice,
                     )
                 }
-                composable(TopLevelDestination.HISTORY.route) { HistoryScreen(lines = history, onStartVoice = openVoice) }
+                composable(TopLevelDestination.HISTORY.route) {
+                    HistoryScreen(
+                        lines = history,
+                        onStartVoice = openVoice,
+                        onOpenEntry = { id -> navController.navigate("$ENTRY_ROUTE/$id") },
+                        deletedCount = lastDeletion?.size,
+                        onUndoDelete = { lastDeletion?.let { ids -> scope.launch { app.ledgerRepository.restore(ids) } } },
+                        onDismissDelete = app.ledgerRepository::dismissLastDeletion,
+                    )
+                }
+                composable(
+                    route = "$ENTRY_ROUTE/{$ENTRY_ARG}",
+                    arguments = listOf(navArgument(ENTRY_ARG) { type = NavType.StringType }),
+                ) { entry ->
+                    val entryId = entry.arguments?.getString(ENTRY_ARG).orEmpty()
+                    val detailViewModel: EntryDetailViewModel = viewModel(key = entryId, factory = EntryDetailViewModel.factory(app, entryId))
+                    EntryDetailRoute(viewModel = detailViewModel, onBack = { navController.popBackStack() })
+                }
                 composable(TopLevelDestination.VOICE.route) {
                     val voiceViewModel: VoiceViewModel = viewModel(factory = VoiceViewModel.factory(app))
                     VoiceRoute(viewModel = voiceViewModel, onOpenHistory = openHistory)

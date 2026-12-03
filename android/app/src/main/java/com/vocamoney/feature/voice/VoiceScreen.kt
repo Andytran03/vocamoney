@@ -116,6 +116,7 @@ fun VoiceRoute(viewModel: VoiceViewModel, onOpenHistory: () -> Unit) {
         simulatorAvailable = viewModel.simulatorAvailable,
         onSimulateTap = viewModel::onSimulateTap,
         onOpenSettings = openAppSettings,
+        onUndoSave = viewModel::onUndoSave,
     )
 }
 
@@ -140,6 +141,7 @@ fun VoiceScreen(
     simulatorAvailable: Boolean = false,
     onSimulateTap: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onUndoSave: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -152,7 +154,7 @@ fun VoiceScreen(
     ) {
         when (state) {
             is VoiceUiState.Preview -> PreviewContent(state, onItemChange, onItemRemove, onAddItem, onSave, onCancel)
-            is VoiceUiState.Saved -> SavedContent(state, onRecordAnother, onOpenHistory)
+            is VoiceUiState.Saved -> SavedContent(state, onRecordAnother, onOpenHistory, onUndoSave)
             else -> CaptureContent(
                 state, micAvailable, micSimulated, onMicTap, onTypedSubmit,
                 simulatorAvailable, onSimulateTap, onCancel, onOpenSettings,
@@ -301,6 +303,7 @@ private fun StateMessage(state: VoiceUiState, onOpenSettings: () -> Unit) {
             else -> stringResource(R.string.voice_asr_failed)
         }
         VoiceUiState.PermissionDenied -> null to stringResource(R.string.voice_permission_denied)
+        is VoiceUiState.Undone -> null to stringResource(R.string.voice_undone, state.count)
         else -> return
     }
     GlassCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -404,21 +407,23 @@ private fun PreviewContent(
     }
 }
 
+/** One editable entry: description, amount, category and payment. Reused by the entry detail screen (L4). */
 @Composable
-private fun ItemEditor(
+internal fun ItemEditor(
     index: Int,
     item: EditableItem,
     removable: Boolean,
     enabled: Boolean,
     onChange: (EditableItem) -> Unit,
     onRemove: () -> Unit,
+    title: String? = null,
 ) {
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(categoryGlyph(item.categoryId))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.preview_item_title, index + 1), style = MaterialTheme.typography.titleMedium)
+                Text(title ?: stringResource(R.string.preview_item_title, index + 1), style = MaterialTheme.typography.titleMedium)
                 Text(
                     stringResource(if (item.type == EntryType.INCOME) R.string.preview_type_income else R.string.preview_type_expense),
                     style = MaterialTheme.typography.bodyMedium,
@@ -521,7 +526,7 @@ private fun paymentLabel(method: PaymentMethod): Int = when (method) {
 }
 
 @Composable
-private fun SavedContent(state: VoiceUiState.Saved, onRecordAnother: () -> Unit, onOpenHistory: () -> Unit) {
+private fun SavedContent(state: VoiceUiState.Saved, onRecordAnother: () -> Unit, onOpenHistory: () -> Unit, onUndoSave: () -> Unit) {
     Spacer(Modifier.size(Spacing.xl))
     EmptyHalo(DuoGlyph.CHECK)
     Text(
@@ -552,6 +557,13 @@ private fun SavedContent(state: VoiceUiState.Saved, onRecordAnother: () -> Unit,
     )
     TextButton(onClick = onOpenHistory) {
         Text(stringResource(R.string.saved_open_history), style = MaterialTheme.typography.labelLarge, color = VocaColors.BrandGreen)
+    }
+    if (!state.alreadySaved) {
+        TextButton(onClick = onUndoSave) {
+            DuoIcon(DuoGlyph.UNDO, contentDescription = null, color = VocaColors.TextSecondary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(Spacing.s))
+            Text(stringResource(R.string.saved_undo), style = MaterialTheme.typography.labelLarge, color = VocaColors.TextSecondary)
+        }
     }
 }
 

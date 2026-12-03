@@ -11,8 +11,16 @@ import com.vocamoney.domain.model.EntryStatus
 import com.vocamoney.domain.model.EntryType
 import com.vocamoney.domain.model.PaymentMethod
 import com.vocamoney.domain.model.VoiceSessionStatus
+import com.vocamoney.data.local.entity.AuditAction
+import com.vocamoney.data.local.entity.AuditEventEntity
+import com.vocamoney.domain.model.CategorySeed
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 import java.util.UUID
 
 /** One confirmed row from the preview. */
@@ -104,28 +112,160 @@ class LedgerRepository(
                     )
                 }
                 ledger.insertAll(entries)
+                db.auditDao().insertAll(entries.map { audit(it.id, AuditAction.CREATE, "Tạo: ${describe(it)}", null, it, now) })
                 SaveOutcome.Saved(sessionId, entries.map { it.id })
             }
         }
     }
 
-    /** Confirmed entries, newest first. Drafts never reach the ledger, so they never show here. */
-    fun observeHistory(): Flow<List<HistoryLine>> = db.ledgerDao().observeConfirmed().map { rows ->
-        rows.map { row ->
-            HistoryLine(
-                id = row.id,
-                description = row.description,
-                amountDong = row.amountVnd,
-                type = row.type,
-                categoryId = row.categoryId,
-                paymentMethod = row.paymentMethod,
-                source = row.source,
-                occurredAtUtc = row.occurredAtUtc,
+    /**
+     * Edits a confirmed entry and logs what changed (LED-03). Returns false when the entry is
+     * gone or no longer confirmed, so a stale screen cannot resurrect it.
+     */
+    suspend fun update(id: String, item: ConfirmedItem): Boolean = db.withTransaction {
+        val ledger = db.ledgerDao()
+        val before = ledger.getById(id)
+        if (before == null || before.status != EntryStatus.CONFIRMED) {
+            false
+        } else {
+            val after = before.copy(
+                description = item.description.trim(),
+                amountVnd = item.amount.dong,
+                categoryId = item.categoryId,
+                type = item.type,
+                paymentMethod = item.paymentMethod,
+                updatedAtUtc = clock(),
             )
+            val changes = changeSummary(before, after)
+            if (changes.isNotEmpty()) {
+                ledger.update(after)
+                db.auditDao().insertAll(listOf(audit(id, AuditAction.UPDATE, changes, before, after, after.updatedAtUtc)))
+            }
+            true
         }
     }
 
+    /** Soft delete: the row stays for the audit trail and undo, but leaves history and totals. */
+    suspend fun delete(ids: List<String>): List<String> = setStatus(ids, EntryStatus.CONFIRMED, EntryStatus.DELETED, AuditAction.DELETE, "Xóa")
+        .also { deleted -> if (deleted.isNotEmpty()) _lastDeletion.value = deleted }
+
+    /** Undo of [delete]. */
+    suspend fun restore(ids: List<String>): List<String> = setStatus(ids, EntryStatus.DELETED, EntryStatus.CONFIRMED, AuditAction.RESTORE, "Khôi phục")
+        .also { if (_lastDeletion.value == ids) _lastDeletion.value = null }
+
+    /** The most recent deletion, for the "Hoàn tác" banner in history. */
+    val lastDeletion: StateFlow<List<String>?> get() = _lastDeletion.asStateFlow()
+    private val _lastDeletion = MutableStateFlow<List<String>?>(null)
+
+    fun dismissLastDeletion() {
+        _lastDeletion.value = null
+    }
+
+    private suspend fun setStatus(
+        ids: List<String>,
+        from: EntryStatus,
+        to: EntryStatus,
+        action: AuditAction,
+        verb: String,
+    ): List<String> = db.withTransaction {
+        val ledger = db.ledgerDao()
+        val now = clock()
+        val changed = ids.mapNotNull { id ->
+            val entry = ledger.getById(id)?.takeIf { it.status == from } ?: return@mapNotNull null
+            ledger.setStatus(id, to.name, now)
+            audit(id, action, "$verb: ${describe(entry)}", entry, entry.copy(status = to, updatedAtUtc = now), now)
+        }
+        db.auditDao().insertAll(changed)
+        changed.map { it.entityId }
+    }
+
+    /** One entry with where it came from (LED-06) and its change log. */
+    fun observeEntry(id: String): Flow<EntryDetail?> = combine(
+        db.ledgerDao().observeById(id),
+        db.auditDao().observeForEntity(id),
+    ) { entry, events -> entry to events }
+        .map { (entry, events) ->
+            entry?.let {
+                val transcript = it.voiceSessionId?.let { sid -> db.voiceSessionDao().getById(sid)?.transcript }
+                EntryDetail(it.toLine(), it.status, transcript, events.map { e -> AuditLine(e.action, e.summary, e.createdAtUtc) })
+            }
+        }
+
+    private fun audit(
+        entityId: String,
+        action: AuditAction,
+        summary: String,
+        before: LedgerEntryEntity?,
+        after: LedgerEntryEntity?,
+        at: Long,
+    ) = AuditEventEntity(
+        id = newId(),
+        entityType = AuditEventEntity.LEDGER_ENTRY,
+        entityId = entityId,
+        action = action,
+        summary = summary,
+        beforeJson = before?.let { snapshot(it) },
+        afterJson = after?.let { snapshot(it) },
+        createdAtUtc = at,
+    )
+
+    /** Confirmed entries, newest first. Drafts never reach the ledger, so they never show here. */
+    fun observeHistory(): Flow<List<HistoryLine>> = db.ledgerDao().observeConfirmed().map { rows -> rows.map { it.toLine() } }
+
     private companion object {
         const val MAX_ITEMS = 10
+
+        fun describe(entry: LedgerEntryEntity): String = "${entry.description}, ${formatDong(entry.amountVnd)}"
+
+        fun formatDong(dong: Long): String = AmountVnd.of(dong)?.format() ?: "$dong ₫"
+
+        /** Money fields only; the transcript is never copied into the log. */
+        fun snapshot(entry: LedgerEntryEntity): String = JSONObject()
+            .put("description", entry.description)
+            .put("amount_vnd", entry.amountVnd)
+            .put("category_id", entry.categoryId ?: JSONObject.NULL)
+            .put("type", entry.type.name)
+            .put("payment_method", entry.paymentMethod.name)
+            .put("status", entry.status.name)
+            .toString()
+
+        fun changeSummary(before: LedgerEntryEntity, after: LedgerEntryEntity): String = buildList {
+            if (before.description != after.description) add("Mô tả: ${before.description} → ${after.description}")
+            if (before.amountVnd != after.amountVnd) add("Số tiền: ${formatDong(before.amountVnd)} → ${formatDong(after.amountVnd)}")
+            if (before.categoryId != after.categoryId) add("Danh mục: ${categoryName(before.categoryId)} → ${categoryName(after.categoryId)}")
+            if (before.paymentMethod != after.paymentMethod) add("Thanh toán: ${paymentName(before.paymentMethod)} → ${paymentName(after.paymentMethod)}")
+        }.joinToString("; ")
+
+        fun categoryName(id: String?): String = id?.let { CategorySeed.find(it) }?.let {
+            if (it.nameVi == "Khác") "${it.parentNameVi} khác" else it.nameVi
+        } ?: "Chưa phân loại"
+
+        fun paymentName(method: PaymentMethod): String = when (method) {
+            PaymentMethod.CASH -> "Tiền mặt"
+            PaymentMethod.BANK -> "Chuyển khoản, thẻ"
+            PaymentMethod.OTHER -> "Ví điện tử, khác"
+            PaymentMethod.UNKNOWN -> "Chưa rõ"
+        }
+
+        fun LedgerEntryEntity.toLine() = HistoryLine(
+            id = id,
+            description = description,
+            amountDong = amountVnd,
+            type = type,
+            categoryId = categoryId,
+            paymentMethod = paymentMethod,
+            source = source,
+            occurredAtUtc = occurredAtUtc,
+        )
     }
 }
+
+data class AuditLine(val action: AuditAction, val summary: String, val atUtc: Long)
+
+data class EntryDetail(
+    val line: HistoryLine,
+    val status: EntryStatus,
+    /** What was said or typed, when the entry came from a sentence. */
+    val transcript: String?,
+    val changes: List<AuditLine>,
+)

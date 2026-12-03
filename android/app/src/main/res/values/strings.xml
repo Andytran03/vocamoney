@@ -75,6 +75,25 @@
     <string name="saved_already">Khoản này đã được lưu trước đó, không lưu trùng.</string>
     <string name="saved_again">Ghi thêm</string>
     <string name="saved_open_history">Xem lịch sử</string>
+    <string name="saved_undo">Hoàn tác, bỏ lần lưu này</string>
+    <string name="voice_undone">Đã hoàn tác %1$d khoản. Không có gì được tính vào sổ.</string>
+
+    <string name="entry_title">Chi tiết khoản</string>
+    <string name="entry_back">Quay lại</string>
+    <string name="entry_editor_title">Sửa khoản</string>
+    <string name="entry_source_voice">Nguồn: giọng nói</string>
+    <string name="entry_source_typed">Nguồn: gõ câu</string>
+    <string name="entry_source_manual">Nguồn: nhập tay</string>
+    <string name="entry_source_bank">Nguồn: ngân hàng</string>
+    <string name="entry_transcript">Câu gốc: “%1$s”</string>
+    <string name="entry_save">Lưu thay đổi</string>
+    <string name="entry_saved">Đã lưu thay đổi.</string>
+    <string name="entry_delete">Xóa khoản này</string>
+    <string name="entry_missing">Khoản này không còn trong sổ.</string>
+    <string name="entry_changes">Lịch sử thay đổi</string>
+    <string name="history_deleted">Đã xóa %1$d khoản.</string>
+    <string name="history_undo">Hoàn tác</string>
+    <string name="history_dismiss">Đóng</string>
 
     <string name="dashboard_title">Tổng quan</string>
     <string name="dashboard_empty">Chưa có khoản nào được ghi nhận</string>
@@ -94,7 +113,7 @@
     <string name="history_first_entry">Ghi giao dịch đầu tiên</string>
     <string name="history_source_voice">Giọng nói</string>
     <string name="history_source_typed">Gõ phím</string>
-    <string name="history_filters_later">Tìm kiếm, lọc, sửa và xóa có ở bản tiếp theo.</string>
+    <string name="history_filters_later">Nhấn một khoản để sửa hoặc xóa. Tìm kiếm và bộ lọc có ở bản tiếp theo.</string>
 
     <string name="settings_title">Cài đặt</string>
     <string name="settings_categories">%1$d danh mục hệ thống</string>

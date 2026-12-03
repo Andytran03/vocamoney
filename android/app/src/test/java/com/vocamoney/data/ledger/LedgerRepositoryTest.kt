@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vocamoney.data.local.SeedCallback
 import com.vocamoney.data.local.VocaMoneyDatabase
+import com.vocamoney.data.local.entity.AuditAction
 import com.vocamoney.domain.model.AmountVnd
 import com.vocamoney.domain.model.EntrySource
 import com.vocamoney.domain.model.EntryStatus
@@ -100,6 +101,50 @@ class LedgerRepositoryTest {
         val history = repository.observeHistory().first()
         assertEquals(listOf("Lương", "Cà phê"), history.map { it.description })
         assertEquals(EntryType.INCOME, history.first().type)
+    }
+
+    @Test fun editLogsWhatChanged() = runTest {
+        val id = repository.save(request("k1", item("Cà phê", 35_000, "FOOD_COFFEE"))).entryIds.single()
+        assertTrue(repository.update(id, item("Cà phê sữa", 40_000, "FOOD_COFFEE")))
+
+        val entry = db.ledgerDao().getById(id)!!
+        assertEquals(40_000L, entry.amountVnd)
+        val events = db.auditDao().getForEntity(id)
+        assertEquals(listOf(AuditAction.CREATE, AuditAction.UPDATE), events.map { it.action })
+        assertTrue(events[1].summary, events[1].summary.contains("35.000 ₫ → 40.000 ₫"))
+        assertTrue("the transcript never goes into the log", events.none { (it.afterJson ?: "").contains("Mua cà phê") })
+
+        // Saving the same values again writes no extra event.
+        assertTrue(repository.update(id, item("Cà phê sữa", 40_000, "FOOD_COFFEE")))
+        assertEquals(2, db.auditDao().getForEntity(id).size)
+    }
+
+    @Test fun deleteHidesFromHistoryAndUndoRestores() = runTest {
+        val id = repository.save(request("k1", item("Cà phê", 35_000, "FOOD_COFFEE"))).entryIds.single()
+        assertEquals(listOf(id), repository.delete(listOf(id)))
+        assertTrue(repository.observeHistory().first().isEmpty())
+        assertEquals(listOf(id), repository.lastDeletion.value)
+        assertEquals(EntryStatus.DELETED, db.ledgerDao().getById(id)!!.status)
+        assertEquals(false, repository.update(id, item("x", 1_000, "FOOD_COFFEE")))
+
+        assertEquals(listOf(id), repository.restore(listOf(id)))
+        assertEquals(1, repository.observeHistory().first().size)
+        assertNull(repository.lastDeletion.value)
+        assertEquals(
+            listOf(AuditAction.CREATE, AuditAction.DELETE, AuditAction.RESTORE),
+            db.auditDao().getForEntity(id).map { it.action },
+        )
+        // Deleting twice does nothing the second time.
+        repository.delete(listOf(id))
+        assertTrue(repository.delete(listOf(id)).isEmpty())
+    }
+
+    @Test fun detailShowsSourceAndTranscript() = runTest {
+        val id = repository.save(request("k1", item("Cà phê", 35_000, "FOOD_COFFEE"))).entryIds.single()
+        val detail = repository.observeEntry(id).first()!!
+        assertEquals("Mua cà phê 35k", detail.transcript)
+        assertEquals(EntrySource.VOICE, detail.line.source)
+        assertEquals(1, detail.changes.size)
     }
 
     private fun item(description: String, amount: Long, category: String, type: EntryType = EntryType.EXPENSE) =
