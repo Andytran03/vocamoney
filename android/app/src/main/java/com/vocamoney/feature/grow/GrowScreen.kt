@@ -63,7 +63,7 @@ internal fun GrowHeader(title: String, onBack: () -> Unit) {
 
 /**
  * Tích lũy overview, nested under Tổng quan (spec v2.1 §2). [goals] is null while loading.
- * The Thử thách tab arrives with slice S3 and says so.
+ * The Thử thách tab lists the three templates and the user's challenges (S3).
  */
 @Composable
 fun GrowScreen(
@@ -72,8 +72,12 @@ fun GrowScreen(
     onBack: () -> Unit,
     onCreate: () -> Unit,
     onOpenGoal: (String) -> Unit,
+    enrollments: List<com.vocamoney.data.challenge.EnrollmentView>? = emptyList(),
+    onJoinChallenge: (com.vocamoney.domain.challenge.ChallengeTemplate) -> Unit = {},
+    onOpenChallenge: (String) -> Unit = {},
+    initialTab: Int = 0,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -97,9 +101,7 @@ fun GrowScreen(
         }
 
         if (tab == 1) {
-            GlassCard {
-                Text(stringResource(R.string.grow_challenges_later), style = MaterialTheme.typography.bodyLarge, color = VocaColors.TextSecondary)
-            }
+            ChallengesTab(enrollments, onJoinChallenge, onOpenChallenge)
             return@Column
         }
 

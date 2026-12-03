@@ -192,7 +192,8 @@ class SavingRepository(
     /** A goal with entries is never hard-deleted; one without entries may be. */
     suspend fun delete(goalId: String): SavingRejection? = db.withTransaction {
         dao.getGoal(goalId) ?: return@withTransaction SavingRejection.GOAL_NOT_FOUND
-        SavingRules.checkDelete(dao.entryCount(goalId))?.let { return@withTransaction it }
+        // A goal linked to a challenge is kept, like one with entries.
+        SavingRules.checkDelete(dao.entryCount(goalId) + db.challengeDao().countForGoal(goalId))?.let { return@withTransaction it }
         dao.deleteGoal(goalId)
         null
     }

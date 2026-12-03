@@ -67,6 +67,7 @@ fun DashboardScreen(
     goals: List<GoalSummary>? = null,
     today: LocalDate = LocalDate.now(),
     onOpenGrow: () -> Unit = {},
+    challenge: com.vocamoney.data.challenge.EnrollmentView? = null,
 ) {
     Column(
         modifier = Modifier
@@ -118,7 +119,7 @@ fun DashboardScreen(
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (goals != null) GrowCard(goals, today, onOpenGrow)
+            if (goals != null) GrowCard(goals, today, onOpenGrow, challenge)
             BankInboxCard()
             CategoryCard(stats.byCategory)
             WeekCard(stats.lastSevenDays)
@@ -171,7 +172,7 @@ private fun SayCard(onStartVoice: () -> Unit) {
  * none. Real data or a truthful empty state, never a made-up figure.
  */
 @Composable
-private fun GrowCard(goals: List<GoalSummary>, today: LocalDate, onOpenGrow: () -> Unit) {
+private fun GrowCard(goals: List<GoalSummary>, today: LocalDate, onOpenGrow: () -> Unit, challenge: com.vocamoney.data.challenge.EnrollmentView?) {
     val top = sortGoals(goals.filter { it.goal.lifecycle != GoalLifecycle.ARCHIVED }).firstOrNull()
     GlassCard(modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.dashboard_grow_open), onClick = onOpenGrow)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,6 +197,18 @@ private fun GrowCard(goals: List<GoalSummary>, today: LocalDate, onOpenGrow: () 
                 Text("${progress.percent}% · ${formatVnd(top.goal.targetDong)}", style = MaterialTheme.typography.bodyMedium, color = VocaColors.TextSecondary)
             }
             GoalProgressBar(progress)
+        }
+        // At most one challenge line, never a popup (spec §2).
+        challenge?.snapshot?.template?.let { t ->
+            Text(
+                stringResource(
+                    R.string.dashboard_challenge_line,
+                    stringResource(com.vocamoney.feature.grow.templateTitle(t)),
+                    stringResource(R.string.challenge_streak, challenge.evaluation.metDays, challenge.snapshot.durationDays, challenge.evaluation.currentStreak, challenge.evaluation.bestStreak),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = VocaColors.TextMuted,
+            )
         }
     }
 }

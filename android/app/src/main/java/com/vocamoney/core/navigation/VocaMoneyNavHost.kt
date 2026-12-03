@@ -55,7 +55,12 @@ import com.vocamoney.feature.grow.GoalDetailRoute
 import com.vocamoney.feature.grow.GoalDetailViewModel
 import com.vocamoney.feature.grow.GoalEditRoute
 import com.vocamoney.feature.grow.GoalEditViewModel
+import com.vocamoney.feature.grow.ChallengeActionsViewModel
+import com.vocamoney.feature.grow.ChallengeDetailRoute
 import com.vocamoney.feature.grow.GrowScreen
+import com.vocamoney.feature.grow.JoinChallengeRoute
+import com.vocamoney.feature.grow.JoinChallengeViewModel
+import com.vocamoney.domain.challenge.ChallengeTemplate
 import com.vocamoney.feature.history.EntryDetailRoute
 import com.vocamoney.feature.history.EntryDetailViewModel
 import com.vocamoney.feature.history.HistoryScreen
@@ -95,6 +100,10 @@ private const val GROW = "grow"
 private const val GROW_NEW = "grow/new"
 private const val GROW_GOAL = "grow/goal"
 private const val GOAL_ARG = "goalId"
+private const val GROW_JOIN = "grow/join"
+private const val GROW_CHALLENGE = "grow/challenge"
+private const val CODE_ARG = "code"
+private const val ENROLL_ARG = "enrollmentId"
 private const val ENTRY_ARG = "entryId"
 
 @Composable
@@ -114,6 +123,8 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
     val openHistory = { navController.navigateToTab(TopLevelDestination.HISTORY) }
     val goalsFlow = remember { app.savingRepository.observeGoals() }
     val goals by goalsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val enrollmentsFlow = remember { app.challengeRepository.observeEnrollments() }
+    val enrollments by enrollmentsFlow.collectAsStateWithLifecycle(initialValue = null)
 
     GlowBackground {
         Scaffold(
@@ -141,6 +152,7 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
                             goals = goals,
                             today = app.savingRepository.today(),
                             onOpenGrow = { navController.navigate(GROW) },
+                            challenge = enrollments?.firstOrNull { it.isOpen },
                         )
                     }
                     composable(GROW) {
@@ -150,6 +162,34 @@ fun VocaMoneyNavHost(app: VocaMoneyApp, categoryCount: Int, onReplayIntro: () ->
                             onBack = { navController.popBackStack() },
                             onCreate = { navController.navigate(GROW_NEW) },
                             onOpenGoal = { id -> navController.navigate("$GROW_GOAL/$id") },
+                            enrollments = enrollments,
+                            onJoinChallenge = { t -> navController.navigate("$GROW_JOIN/${t.code}") },
+                            onOpenChallenge = { id -> navController.navigate("$GROW_CHALLENGE/$id") },
+                        )
+                    }
+                    composable(
+                        route = "$GROW_JOIN/{$CODE_ARG}",
+                        arguments = listOf(navArgument(CODE_ARG) { type = NavType.StringType }),
+                    ) { entry ->
+                        val template = ChallengeTemplate.byCode(entry.arguments?.getString(CODE_ARG).orEmpty()) ?: ChallengeTemplate.SAVE_DAILY
+                        val joinViewModel: JoinChallengeViewModel = viewModel(key = "join-${template.code}", factory = JoinChallengeViewModel.factory(app, template))
+                        JoinChallengeRoute(
+                            viewModel = joinViewModel,
+                            onJoined = { id -> navController.navigate("$GROW_CHALLENGE/$id") { popUpTo("$GROW_JOIN/{$CODE_ARG}") { inclusive = true } } },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(
+                        route = "$GROW_CHALLENGE/{$ENROLL_ARG}",
+                        arguments = listOf(navArgument(ENROLL_ARG) { type = NavType.StringType }),
+                    ) { entry ->
+                        val id = entry.arguments?.getString(ENROLL_ARG).orEmpty()
+                        val actions: ChallengeActionsViewModel = viewModel(key = "challenge-$id", factory = ChallengeActionsViewModel.factory(app, id))
+                        ChallengeDetailRoute(
+                            view = enrollments?.firstOrNull { it.id == id },
+                            loading = enrollments == null,
+                            actions = actions,
+                            onBack = { navController.popBackStack() },
                         )
                     }
                     composable(GROW_NEW) {

@@ -65,6 +65,9 @@ interface SavingDao {
     @Query("SELECT * FROM saving_entries ORDER BY effective_local, created_at_utc, rowid")
     suspend fun allEntries(): List<SavingEntryEntity>
 
+    @Query("SELECT * FROM saving_entries ORDER BY effective_local, created_at_utc, rowid")
+    fun observeAllEntries(): Flow<List<SavingEntryEntity>>
+
     // Delete-all (Settings): entries first, reversals before the entries they point at.
     @Query("DELETE FROM saving_entries WHERE reversal_of IS NOT NULL")
     suspend fun deleteReversals()

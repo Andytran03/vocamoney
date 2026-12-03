@@ -39,4 +39,31 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+/** v3 → v4 (slice S3): challenges. No existing table changes. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `challenge_enrollments` (`id` TEXT NOT NULL, `template_code` TEXT NOT NULL, " +
+                "`template_version` INTEGER NOT NULL, `rule_snapshot` TEXT NOT NULL, `start_local` TEXT NOT NULL, " +
+                "`end_local` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `goal_id` TEXT, `lifecycle` TEXT NOT NULL, " +
+                "`created_at_utc` INTEGER NOT NULL, `updated_at_utc` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`goal_id`) REFERENCES `saving_goals`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_challenge_enrollments_goal_id` ON `challenge_enrollments` (`goal_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_challenge_enrollments_template_code` ON `challenge_enrollments` (`template_code`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `challenge_days` (`enrollment_id` TEXT NOT NULL, `local_date` TEXT NOT NULL, " +
+                "`state` TEXT NOT NULL, `measured_vnd` INTEGER, `attested_at_utc` INTEGER, `evaluated_at_utc` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`enrollment_id`, `local_date`), " +
+                "FOREIGN KEY(`enrollment_id`) REFERENCES `challenge_enrollments`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `challenge_pauses` (`id` TEXT NOT NULL, `enrollment_id` TEXT NOT NULL, " +
+                "`start_local` TEXT NOT NULL, `end_local` TEXT, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`enrollment_id`) REFERENCES `challenge_enrollments`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_challenge_pauses_enrollment_id` ON `challenge_pauses` (`enrollment_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

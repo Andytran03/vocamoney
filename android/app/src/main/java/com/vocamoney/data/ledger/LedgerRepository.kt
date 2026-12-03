@@ -189,11 +189,14 @@ class LedgerRepository(
     suspend fun clearAllTranscripts(): Int = db.voiceSessionDao().clearAllTranscripts(clock())
 
     /**
-     * "Xóa toàn bộ dữ liệu": every entry, sentence and log row, and every saving goal (S1).
+     * "Xóa toàn bộ dữ liệu": every entry, sentence and log row, every saving goal (S1) and challenge (S3).
      * Categories stay (they are the app's).
      */
     suspend fun deleteAllData() {
         db.withTransaction {
+            db.challengeDao().deleteAllDays()
+            db.challengeDao().deleteAllPauses()
+            db.challengeDao().deleteAllEnrollments()
             db.savingDao().deleteReversals()
             db.savingDao().deleteEntries()
             db.savingDao().deleteGoals()

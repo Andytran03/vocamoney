@@ -48,4 +48,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Challenge days close at local midnight: refresh them each time the app comes to the front (S3). */
+    override fun onStart() {
+        super.onStart()
+        val app = application as VocaMoneyApp
+        lifecycleScope.launch { runCatching { app.challengeRepository.reevaluateAll() } }
+    }
 }

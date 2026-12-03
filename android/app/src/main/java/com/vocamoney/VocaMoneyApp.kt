@@ -3,6 +3,7 @@ package com.vocamoney
 import android.app.Application
 import com.vocamoney.data.ledger.LedgerRepository
 import com.vocamoney.data.local.VocaMoneyDatabase
+import com.vocamoney.data.challenge.ChallengeRepository
 import com.vocamoney.data.saving.SavingRepository
 import com.vocamoney.domain.parser.ParseContext
 import com.vocamoney.domain.parser.IntentParser
@@ -19,6 +20,9 @@ class VocaMoneyApp : Application() {
 
     /** Tích lũy (S1). Local dates use the app's display zone. */
     val savingRepository: SavingRepository by lazy { SavingRepository(database, java.time.ZoneId.of(ParseContext.DEFAULT_ZONE)) }
+
+    /** Thử thách (S3). Enrolments snapshot this zone (Asia/Ho_Chi_Minh, no DST). */
+    val challengeRepository: ChallengeRepository by lazy { ChallengeRepository(database, java.time.ZoneId.of(ParseContext.DEFAULT_ZONE)) }
 
     /** The platform recognizer in Vietnamese (L3). */
     val speechInput: SpeechInput by lazy { AndroidSpeechInput(this) }
