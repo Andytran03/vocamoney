@@ -32,7 +32,7 @@ Spec v2.0 viết cẩn thận, các nguyên tắc đúng (không giả số dư,
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| D1 | Làm S1–S3 sau L5, hay ngay sau L1? | Sau L5, để MVP không bị chậm |
+| D1 | Làm S1–S3 sau L5, hay ngay sau L1? | **Đã chốt 03/12/2026: sau L5** |
 | D2 | Tích lũy nằm trong Tổng quan hay thành tab thứ 5? | Nằm trong Tổng quan |
 | D3 | "Không tiêu" mặc định loại trừ danh mục nào? | Đi chợ, xăng xe, học phí, tiền điện |
 | D4 | Xác nhận "hôm nay không tiêu" bằng cách nào? | Chạm vào ô ngày trên lịch |

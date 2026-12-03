@@ -233,7 +233,7 @@ S0–S5 are additive; L0–L10 keep their numbers and gates. No dependency on re
 | S5 Coach | S3, data + privacy gate | deterministic insights; LLM only after approval | AI/Parser + Security |
 | Every slice | — | review, privacy check, test matrix | Code Reviewer, Security/Privacy, QA |
 
-Recommended order: L1 → L2/L3 → L4/L5 → S1 → S2 → S3 → L6 → S4; L7–L10 per original plan. S1 may start right after L1 if the owner wants it earlier (D1), since it does not touch the ledger.
+Recommended order: L1 → L2/L3 → L4/L5 → S1 → S2 → S3 → L6 → S4; L7–L10 per original plan. Owner decided (D1, 03/12/2026) that S1 starts only after L5.
 
 Each slice: code + `:domain` unit tests + Robolectric DAO/migration tests + Compose tests where configured + green CI (`:domain:test :app:testDebugUnitTest :app:assembleDebug`). Do not claim test results without a CI link. Update `FEATURES.md` after each merged slice. No push to `main`, merge or release without owner approval.
 
@@ -299,7 +299,7 @@ There is no analytics SDK and no backend, and this spec adds none, so the North 
 ## 11. Open decisions for the owner
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | Sequence vs MVP: build S1–S3 after L5 (recommended) or right after L1; accept pulling PRD-P1 items (category cap, voice queries) forward | After L5; Gate 2 never waits on this workstream |
+| D1 | Sequence vs MVP | **Decided 03/12/2026: S1–S3 start after L5.** Gate 2 never waits on this workstream |
 | D2 | Navigation: nested Tích lũy under Tổng quan vs fifth tab | Nested (spec default) |
 | D3 | NO_SPEND default exclusions | Groceries, fuel, tuition, electricity |
 | D4 | Attestation UX: one tap per day in the grid vs end-of-day prompt | Tap in grid; no notification until S4 |
@@ -311,4 +311,4 @@ There is no analytics SDK and no backend, and this spec adds none, so the North 
 Base SHA recorded; v1 schema committed; S1–S3 implemented on approved branches with green CI links; migrations tested; no regression in ledger/voice; no money moved and no ledger rows synthesised; limitations and deferred items (refunds, metrics, export) reported in `FEATURES.md`.
 
 ## 13. Claude Code execution prompt
-Read the repo instructions, `docs/PRD.md`, `docs/FEATURES.md`, `docs/ARCHITECTURE.md` and this file. Verify §0 still holds at the current base (report differences). Do S0 (§0.2). Do not start S1 before L1 is merged and the owner has answered D1. Implement slices in §7 order on separate branches, one PR per slice, using the L1 pattern, the conventions in §6 and existing design components. Do not scaffold a new app, add a backend, wallet, accounts, sync, analytics or a new design system, and do not write ledger rows for earmarks. Run `./gradlew -PskipAndroid=true :domain:test` locally and rely on CI for `:app`; link the CI run. Export schemas, add migration tests, update `FEATURES.md` for merged slices only. Stop only blocked parts and report evidence. No merge, push to `main`, or release without owner approval. S4/S5 and any LLM use need separate approval.
+Read the repo instructions, `docs/PRD.md`, `docs/FEATURES.md`, `docs/ARCHITECTURE.md` and this file. Verify §0 still holds at the current base (report differences). Do S0 (§0.2). Do not start S1 before L5 is merged (D1). Implement slices in §7 order on separate branches, one PR per slice, using the L1 pattern, the conventions in §6 and existing design components. Do not scaffold a new app, add a backend, wallet, accounts, sync, analytics or a new design system, and do not write ledger rows for earmarks. Run `./gradlew -PskipAndroid=true :domain:test` locally and rely on CI for `:app`; link the CI run. Export schemas, add migration tests, update `FEATURES.md` for merged slices only. Stop only blocked parts and report evidence. No merge, push to `main`, or release without owner approval. S4/S5 and any LLM use need separate approval.
